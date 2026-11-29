@@ -254,6 +254,16 @@
     animation: balance-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Copy success pop — subtle icon pulse when an address is copied */
+  @keyframes copy-pulse {
+    from { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 1; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .copy-pulse {
+    animation: copy-pulse 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   /* Reduced-motion override for identity reveal */
   @media (prefers-reduced-motion: reduce) {
     .arc-reveal,

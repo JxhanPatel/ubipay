@@ -3723,9 +3723,13 @@ function App() {
                 />
               </div>
               <p className="break-all text-center text-small text-[#71717A]">{address}</p>
-              <button onClick={copyAddress} className="flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-2 text-sm text-[#F5F3FF]">
-                <Copy className="h-4 w-4" />
-                Copy address
+              <button onClick={copyAddress} className="press-effect flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-2 text-sm text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]">
+                {copied ? (
+                  <CheckCircle2 className="h-4 w-4 text-[#3D7A5F] copy-pulse" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                {copied ? 'Copied' : 'Copy address'}
               </button>
             </div>
           </div>
@@ -4406,6 +4410,7 @@ function App() {
                 assetBalances={assetBalances}
                 tokenAssets={tokenAssets}
                 onSwapSuccess={() => setShowSwap(false)}
+                chainKey={activeChainKey}
               />
             </div>
           </div>

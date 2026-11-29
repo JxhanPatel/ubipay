@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpDown, ChevronDown, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react';
 import { ethers } from 'ethers';
 import { getSwapQuote, buildSwapTransactionPlan, buildTokenApprovalPlan, validateSwapAmount, getTokenAddress, UNISWAP_V3_ROUTER_ABI, UNISWAP_V3_ROUTER_ADDRESS, DEFAULT_SLIPPAGE_TOLERANCE, SWAP_DEADLINE_SECONDS } from '../features/swap/swap';
+import { getChainConfig } from '../config/chains';
 import { formatGasFeeUsdc } from '../features/gas/gasEstimate';
 import { getAssetUsdPrice, getAssetUsdValue, formatTokenBalance, getAssetDecimals } from '../features/balance/balance';
 import usdcSvg from '../assets/usdc.svg';
@@ -27,9 +28,10 @@ type SwapProps = {
   assetBalances: AssetOption[];
   tokenAssets: AssetOption[];
   onSwapSuccess?: () => void;
+  chainKey?: string;
 };
 
-export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenAssets, onSwapSuccess }: SwapProps) {
+export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenAssets, onSwapSuccess, chainKey = 'arc-testnet' }: SwapProps) {
   type ActionStage = 'get-quote' | 'review' | 'swap';
 
   // Maps raw ethers/fetch errors to user-friendly messages. A raw
@@ -77,6 +79,12 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
   const fromDropdownRef = useRef<HTMLDivElement>(null);
   const toDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Swap (Uniswap router-based) is only live on Arc Testnet. On Aevum Testnet
+  // there is no swap router/liquidity configured yet, so surface a coming-soon
+  // state instead of presenting a broken form.
+  const activeChain = getChainConfig(chainKey ?? 'arc-testnet');
+  const isSwapComingSoon = activeChain?.id === 'aevum-testnet';
 
   // Update dropdown positions when refs change or open state changes
   useEffect(() => {
@@ -480,6 +488,31 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
   const isFromSelected = (symbol: string) => fromToken === symbol;
   const isToSelected = (symbol: string) => toToken === symbol;
+
+  // Coming Soon — swap execution is not live on Aevum Testnet yet (no swap
+  // router/liquidity configured for the QDay token set). Render a friendly
+  // placeholder instead of the swap form until it ships.
+  if (isSwapComingSoon) {
+    const comingSoonChainName = activeChain?.shortName ?? activeChain?.name ?? 'this network';
+    return (
+      <div className="swap-modal">
+        <div className="send-card rounded-2xl surface-with-border p-4">
+          <div className="flex flex-col items-center text-center py-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C2885B]/30 bg-[#C2885B]/10">
+              <Clock className="h-6 w-6 text-[#C2885B]" />
+            </div>
+            <p className="mt-4 text-sm font-medium text-[#F5F3FF]">Coming Soon</p>
+            <p className="mt-2 text-xs leading-relaxed text-[#71717A] max-w-[260px]">
+              Swaps on {comingSoonChainName} aren't live yet.
+            </p>
+            <p className="mt-3 text-[11px] text-[#555]">
+              Check back soon to start swapping on {comingSoonChainName}.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="swap-modal">
