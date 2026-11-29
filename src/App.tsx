@@ -1194,7 +1194,24 @@ function App() {
   const [showContacts, setShowContacts] = useState(false);
   const [showContactPicker, setShowContactPicker] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
-  const [activeChainKey, setActiveChain] = useState<'arc-testnet' | 'aevum-testnet'>('arc-testnet');
+
+  const getStoredActiveChain = (): 'arc-testnet' | 'aevum-testnet' => {
+    try {
+      if (typeof window !== 'undefined') {
+        const stored = localStorage.getItem('arc_wallet_active_chain_key');
+        if (stored && stored in { 'arc-testnet': true, 'aevum-testnet': true }) {
+          return stored as 'arc-testnet' | 'aevum-testnet';
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 'arc-testnet';
+  };
+
+  const [activeChainKey, setActiveChain] = useState<'arc-testnet' | 'aevum-testnet'>(
+    () => getStoredActiveChain()
+  );
   const [contacts, setContacts] = useState<Contact[]>(getContacts());
   const [transactions, setTransactions] = useState<TransactionHistoryItem[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
@@ -2968,6 +2985,13 @@ function App() {
                 activeChainKey={activeChainKey}
                 onSwitch={(chainId) => {
                   setActiveChain(chainId);
+                  try {
+                    if (typeof window !== 'undefined') {
+                      localStorage.setItem('arc_wallet_active_chain_key', chainId);
+                    }
+                  } catch {
+                    // ignore
+                  }
                   void refreshWalletData(undefined, chainId);
                 }}
               />
