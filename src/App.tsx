@@ -671,6 +671,26 @@ export const fetchTransactionHistory = async (address: string, chainKey?: string
           ? (payload as { result?: unknown[] }).result ?? []
           : [];
 
+  // The QDay/Aevum explorer does not index ERC-20 transfers in the address transaction list (returns empty for token-only addresses). It exposes them via the /token-transfers endpoint. Fetch that endpoint as well and merge before normalizing. The token-transfer items carry the same from/to/token/total/timestamp shape the normalizer already handles.
+  let tokenTransfers: any[] = [];
+  try {
+    const tokenTransfersResponse = await fetch(
+      `${explorerApiUrl}/addresses/${normalizedAddress}/token-transfers`
+    );
+    if (tokenTransfersResponse.ok) {
+      const tokenTransfersPayload = await tokenTransfersResponse.json();
+      if (Array.isArray(tokenTransfersPayload)) {
+        tokenTransfers = tokenTransfersPayload;
+      } else if (Array.isArray(tokenTransfersPayload?.items)) {
+        tokenTransfers = tokenTransfersPayload.items;
+      }
+    }
+  } catch {
+    // ignore fetch errors; treat as empty
+  }
+
+  const allCandidates = [...candidates, ...tokenTransfers.filter(isObjectRecord)];
+
   // Function selector for ERC-20 approve(address,uint256) = 0x095ea7b3
   const APPROVE_SELECTOR = '0x095ea7b3';
   // Specific approve transaction hash to hide (from user request)
@@ -691,7 +711,7 @@ export const fetchTransactionHistory = async (address: string, chainKey?: string
   };
 
   const normalizedCandidates = await Promise.all(
-    candidates.map(async (item): Promise<TransactionHistoryItem | null> => {
+    allCandidates.map(async (item): Promise<TransactionHistoryItem | null> => {
       if (!isPlainObject(item)) {
         return null;
       }
@@ -782,10 +802,21 @@ export const fetchTransactionHistory = async (address: string, chainKey?: string
     }),
   );
 
-  // Filter, sort, then group swap pairs at the data layer
-  const sortedItems = normalizedCandidates
+  // Filter, dedupe by hash (native list + token-transfers can overlap), sort,
+  // then group swap pairs at the data layer.
+  const dedupedItems = normalizedCandidates
     .filter((value): value is TransactionHistoryItem => value !== null)
-    .sort((left, right) => (right?.timestamp ?? 0) - (left?.timestamp ?? 0));
+    .reduce<Map<string, TransactionHistoryItem>>((acc, item) => {
+      const key = String(item.hash ?? '').toLowerCase();
+      if (key && !acc.has(key)) {
+        acc.set(key, item);
+      }
+      return acc;
+    }, new Map());
+
+  const sortedItems = Array.from(dedupedItems.values()).sort(
+    (left, right) => (right?.timestamp ?? 0) - (left?.timestamp ?? 0)
+  );
 
   const groupedItems = groupSwapPairs(sortedItems);
   return groupedItems.slice(0, 50);
