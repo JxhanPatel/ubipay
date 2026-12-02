@@ -24,6 +24,32 @@ export type TokenBalance = {
   decimals: number;
 };
 
+export type TransactionHistoryItem = {
+  hash: string;
+  from: string;
+  to: string;
+  value: string;
+  tokenSymbol: string;
+  decimals: number;
+  timestamp: number;
+  direction: 'sent' | 'received';
+  type?: 'swap' | 'transfer';
+  chainKey?: string;
+  status: 'ok' | 'pending' | 'error' | 'confirming';
+  // Combined swap fields (populated by groupSwapPairs)
+  inputSymbol?: string;
+  inputValue?: string;
+  outputSymbol?: string;
+  outputValue?: string;
+  feeValue?: string;
+  hashes?: string[];
+};
+
+export type SendableAssetEntry = AssetBalance;
+
+// Module-level cache for parsed token balances, keyed by JSON payload string.
+const tokenBalancesCache = new Map<string, TokenBalance[]>();
+
 const isObjectRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
@@ -43,6 +69,13 @@ const toBigInt = (value: unknown) => {
   }
 
   return BigInt(rawValue);
+};
+
+export const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
+  pending: { label: 'Pending', className: 'text-[#71717A]' },
+  ok: { label: 'OK', className: 'text-emerald-500' },
+  error: { label: 'Failed', className: 'text-red-400' },
+  confirming: { label: 'Confirming', className: 'text-[#71717A]' },
 };
 
 /** Explorer payloads carry addresses either as plain strings or as objects
@@ -351,6 +384,32 @@ export const formatAmountForInput = (amount: number | string, decimals: number) 
   }
   const maxDecimals = Number.isFinite(decimals) && decimals >= 0 ? decimals : 2;
   return numericValue.toFixed(maxDecimals).replace(/0+$/, '').replace(/\.$/, '');
+};
+
+export const formatTimestamp = (timestamp: number) => {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) {
+    return 'Just now';
+  }
+
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSeconds < 60) {
+    return 'Just now';
+  }
+
+  if (diffSeconds < 3600) {
+    return `${Math.floor(diffSeconds / 60)}m ago`;
+  }
+
+  if (diffSeconds < 86400) {
+    return `${Math.floor(diffSeconds / 3600)}h ago`;
+  }
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(timestamp);
 };
 
 export const buildRequestLink = (id: string, amount: string, note = '') => {

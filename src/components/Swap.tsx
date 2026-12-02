@@ -902,3 +902,5 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     </div>
   );
 });
+
+export default Swap;
