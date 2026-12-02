@@ -1,37 +1,30 @@
-import { Wallet, Copy, CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
+import { Copy, Wallet } from 'lucide-react';
 
 type MnemonicRevealProps = {
-  pendingMnemonic: string | null;
+  mnemonic: string;
   hasConfirmedMnemonicSave: boolean;
-  onConfirmMnemonicSave: () => void;
-  onCancelMnemonicReveal: () => void;
-  onCopyMnemonic: () => void;
+  onConfirmChange: (checked: boolean) => void;
+  onContinue: () => void;
 };
 
-export const MnemonicReveal = ({
-  pendingMnemonic,
+export const MnemonicReveal = memo(function MnemonicReveal({
+  mnemonic,
   hasConfirmedMnemonicSave,
-  onConfirmMnemonicSave,
-  onCancelMnemonicReveal,
-  onCopyMnemonic,
-}: MnemonicRevealProps) => {
-  const [copied, setCopied] = useState(false);
+  onConfirmChange,
+  onContinue,
+}: MnemonicRevealProps) {
+  const [copiedPhrase, setCopiedPhrase] = useState(false);
+  const mnemonicWords = mnemonic.split(' ');
 
-  if (!pendingMnemonic) {
-    return null;
-  }
-
-  const mnemonicWords = pendingMnemonic.split(' ');
-
-  const handleCopy = async () => {
-    onCopyMnemonic();
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1300);
+  const copyMnemonic = async () => {
+    await navigator.clipboard.writeText(mnemonic);
+    setCopiedPhrase(true);
+    window.setTimeout(() => setCopiedPhrase(false), 1300);
   };
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D] px-4">
+    <div className="min-h-screen bg-[#08090D] text-[#F5F3FF] flex items-center justify-center px-4 py-10">
       <div className="relative w-full max-w-md rounded-xl surface-with-border p-8">
         <div className="mb-8 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C2885B]/[0.10]">
@@ -51,7 +44,10 @@ export const MnemonicReveal = ({
 
             <div className="grid grid-cols-3 gap-x-6 gap-y-2">
               {mnemonicWords.map((word, index) => (
-                <div key={index} className="flex items-baseline gap-2.5 text-sm text-[#F5F3FF]">
+                <div
+                  key={index}
+                  className="flex items-baseline gap-2.5 text-sm text-[#F5F3FF]"
+                >
                   <span className="text-sm text-[#555] font-medium tabular-nums w-4 shrink-0">{index + 1}</span>
                   <span className="font-medium">{word}</span>
                 </div>
@@ -61,11 +57,11 @@ export const MnemonicReveal = ({
             <div className="pt-2">
               <button
                 type="button"
-                onClick={handleCopy}
+                onClick={copyMnemonic}
                 className="flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-2 text-sm text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]"
               >
                 <Copy className="h-4 w-4" />
-                {copied ? 'Copied!' : 'Copy phrase'}
+                {copiedPhrase ? 'Copied!' : 'Copy phrase'}
               </button>
             </div>
           </div>
@@ -76,7 +72,7 @@ export const MnemonicReveal = ({
                 type="checkbox"
                 id="confirmMnemonic"
                 checked={hasConfirmedMnemonicSave}
-                onChange={(e) => e.target.checked ? onConfirmMnemonicSave() : undefined}
+                onChange={(e) => onConfirmChange(e.target.checked)}
                 className="mt-1 h-4 w-4 rounded border-white/[0.08] bg-[#08090D] text-[#C2885B] focus:ring-[#C2885B] focus:ring-offset-0"
               />
               <label htmlFor="confirmMnemonic" className="text-small text-[#71717A]">
@@ -86,9 +82,9 @@ export const MnemonicReveal = ({
 
             <button
               type="button"
-              onClick={onConfirmMnemonicSave}
+              onClick={onContinue}
               disabled={!hasConfirmedMnemonicSave}
-              className="press-effect w-full flex items-center justify-center gap-2 rounded-[14px] bg-[#C2885B] px-4 py-3.5 font-medium text-white transition-normal hover:bg-[#C27750] disabled:cursor-not-allowed disabled:opacity-70"
+              className="press-effect w-full flex items-center justify-center gap-2 rounded-[14px] bg-[#C2885B] px-4 py-3.5 font-medium text-white transition-normal hover:bg-[#C27750] disabled:opacity-70"
             >
               Continue
             </button>
@@ -97,6 +93,6 @@ export const MnemonicReveal = ({
       </div>
     </div>
   );
-};
+});
 
 export default MnemonicReveal;

@@ -1,24 +1,27 @@
-import { Wallet, Download, Upload, ArrowLeftRight } from 'lucide-react';
+import { memo } from 'react';
+import { Download, Upload, Wallet } from 'lucide-react';
 
 type SetupScreenProps = {
   isLoading: boolean;
   isProcessing: boolean;
   importInput: string;
   setImportInput: (value: string) => void;
+  error: string | null;
   onCreateWallet: () => void;
   onImportWallet: () => void;
   onTryTestWallet: () => void;
 };
 
-export const SetupScreen = ({
+export const SetupScreen = memo(function SetupScreen({
   isLoading,
   isProcessing,
   importInput,
   setImportInput,
+  error,
   onCreateWallet,
   onImportWallet,
   onTryTestWallet,
-}: SetupScreenProps) => {
+}: SetupScreenProps) {
   return (
     <div className="min-h-screen bg-[#08090D] text-[#F5F3FF] flex items-center justify-center px-4 py-10">
       <div className="relative w-full max-w-md rounded-xl surface-with-border p-8">
@@ -35,10 +38,9 @@ export const SetupScreen = ({
           <button
             onClick={onTryTestWallet}
             disabled={isLoading || isProcessing}
-            className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-3.5 text-sm font-medium text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D] min-h-[44px] min-w-[44px]"
+            className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-3.5 text-sm font-medium text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/30 focus-visible:ring-offset-2 min-h-[44px] min-w-[44px]"
             aria-label="Try with a test wallet"
           >
-            <ArrowLeftRight className="h-4 w-4" />
             <span className="text-sm">Try with a test wallet</span>
           </button>
         </div>
@@ -77,9 +79,11 @@ export const SetupScreen = ({
             </button>
           </div>
         </div>
+
+        {error ? <p className="mt-4 text-sm text-rose-500/70">{error}</p> : null}
       </div>
     </div>
   );
-};
+});
 
 export default SetupScreen;

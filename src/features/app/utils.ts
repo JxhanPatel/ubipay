@@ -223,6 +223,13 @@ export const getNativeAssetKeys = (chainKey: string) => {
   return [nativeSymbol.toLowerCase(), nativeKey];
 };
 
+const ARC_NAME_HANDLE_REGEX = /^[a-z0-9][a-z0-9-]*\.arc$/i;
+
+export const looksLikeArcNameHandle = (value: string) => {
+  const input = String(value ?? '').trim();
+  return ARC_NAME_HANDLE_REGEX.test(input);
+};
+
 export const parseDisplayedToRaw = (displayed: string, decimals: number) => {
   const normalized = String(displayed ?? '').replace(/,/g, '').trim() || '0';
   return ethers.parseUnits(normalized, decimals);
