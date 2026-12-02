@@ -58,6 +58,7 @@ litellm.log
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+bun.lock
 
 # Turbo / Build cache
 .turbo/

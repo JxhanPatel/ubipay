@@ -2891,7 +2891,7 @@ function App() {
               <span className="font-normal text-[11px] text-[#A1A1AA] transition-fast group-hover:text-[#F5F3FF]">
                 {address.slice(0, 6)}…{address.slice(-4)}
               </span>
-              <Copy className="h-3.5 w-3.5 text-[#71717A] transition-fast group-hover:text-[#A1A1AA]" />
+              <Copy key={copied ? 'pulse' : 'idle'} className={`h-3.5 w-3.5 text-[#71717A] transition-fast group-hover:text-[#A1A1AA] ${copied ? 'copy-pulse' : ''}`} />
             </button>
             <button
               onClick={handleLock}
