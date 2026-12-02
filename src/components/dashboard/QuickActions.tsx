@@ -1,10 +1,14 @@
-import { Send, QrCode, ArrowUpRight, ArrowLeftRight } from 'lucide-react';
+import { Send, QrCode, ArrowUpRight, ArrowLeftRight, Users, ScanLine, Settings, Clock } from 'lucide-react';
 
 type QuickActionsProps = {
   onSend: () => void;
   onReceive: () => void;
   onRequest: () => void;
   onSwap: () => void;
+  onContacts: () => void;
+  onScanner: () => void;
+  onSettings: () => void;
+  onHistory: () => void;
 };
 
 export const QuickActions = ({
@@ -12,15 +16,23 @@ export const QuickActions = ({
   onReceive,
   onRequest,
   onSwap,
+  onContacts,
+  onScanner,
+  onSettings,
+  onHistory,
 }: QuickActionsProps) => {
   return (
     <nav aria-label="Wallet actions" className="px-2">
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-center sm:gap-2.5">
+      <div className="grid grid-cols-4 gap-3 sm:flex sm:items-center sm:justify-center sm:gap-2.5">
         {[
           { label: 'Send', icon: Send, action: onSend, primary: true },
           { label: 'Receive', icon: QrCode, action: onReceive, primary: false },
           { label: 'Request', icon: ArrowUpRight, action: onRequest, primary: false },
           { label: 'Swap', icon: ArrowLeftRight, action: onSwap, primary: false },
+          { label: 'Contacts', icon: Users, action: onContacts, primary: false },
+          { label: 'Scan', icon: ScanLine, action: onScanner, primary: false },
+          { label: 'Settings', icon: Settings, action: onSettings, primary: false },
+          { label: 'History', icon: Clock, action: onHistory, primary: false },
         ].map((item) => (
           <button
             key={item.label}

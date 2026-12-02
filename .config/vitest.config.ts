@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: resolve(__dirname, './vitest.setup.ts'),
+    setupFiles: [resolve(__dirname, './vitest.setup.ts')],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
   },
 });

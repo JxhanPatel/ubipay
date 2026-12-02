@@ -136,7 +136,21 @@ export function getSupportedTokens(chainIdOrName: string): string[] {
 export function getTokenAddress(chainIdOrName: string, symbol: string): string | undefined {
   const chain = getChainConfig(chainIdOrName);
   if (!chain?.tokenAddresses) return undefined;
-  return chain.tokenAddresses[symbol.toUpperCase()];
+  const key = symbol.toUpperCase();
+  const configured = chain.tokenAddresses[key];
+  // For tUSD8 on Aevum Testnet, fall back to the env-configured address
+  // (evaluated lazily so vi.stubEnv in tests can control it after module load).
+  if (
+    key === 'TUSD8' &&
+    chain.chainId === 44005 &&
+    (!configured || !/^0x[a-fA-F0-9]{40}$/.test(configured))
+  ) {
+    const envAddress = import.meta.env.VITE_AEVUM_TUSD8_ADDRESS;
+    if (typeof envAddress === 'string' && /^0x[a-fA-F0-9]{40}$/.test(envAddress)) {
+      return envAddress;
+    }
+  }
+  return configured;
 }
 
 export function isArcNameSupported(chainIdOrName: string): boolean {

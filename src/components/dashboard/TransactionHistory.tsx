@@ -1,195 +1,136 @@
-import { ArrowDownLeft, ArrowUpRight, ArrowUpDown, ExternalLink } from 'lucide-react';
-import { formatDisplayBalance, formatTimestamp, STATUS_DISPLAY, type TransactionHistoryItem } from '../../features/balance/balance';
-import { getChainConfig, formatTxExplorerUrl } from '../../config/chains';
+import { memo } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowUpDown,
+  ExternalLink,
+} from 'lucide-react';
+import type { TransactionHistoryItem } from '../../features/balance/balance';
+import { formatDisplayBalance, formatTimestamp } from '../../features/balance/balance';
 
 type TransactionHistoryProps = {
   transactions: TransactionHistoryItem[];
   activeChainKey: string;
+  getExplorerUrlForChain: (chainKey: string) => string;
+  onRefresh: () => void;
   isHistoryLoading: boolean;
   historyError: string | null;
-  showHistory: boolean;
-  onRefreshHistory: () => void;
 };
 
-export const TransactionHistory = ({
+export const TransactionHistory = memo(function TransactionHistory({
   transactions,
   activeChainKey,
+  getExplorerUrlForChain,
+  onRefresh,
   isHistoryLoading,
   historyError,
-  showHistory,
-  onRefreshHistory,
-}: TransactionHistoryProps) => {
-  const chainConfig = getChainConfig(activeChainKey);
-  const chainName = chainConfig?.shortName ?? 'Chain';
+}: TransactionHistoryProps) {
+  const transactionsForChain = transactions.filter((tx) => tx.chainKey === activeChainKey);
 
-  const getDirectionIcon = (transaction: TransactionHistoryItem) => {
-    const isSwap = transaction.type === 'swap';
-    const hasCombinedSwap = isSwap && transaction.inputSymbol && transaction.outputSymbol && transaction.inputValue && transaction.outputValue;
-    const isIncoming = transaction.direction === 'received';
-
-    if (hasCombinedSwap) {
-      return <ArrowUpDown className="h-4 w-4 text-[#C2885B]" />;
-    }
-    return isIncoming ? (
-      <ArrowDownLeft className="h-4 w-4 text-emerald-500/70" />
-    ) : (
-      <ArrowUpRight className="h-4 w-4 text-rose-500/70" />
-    );
-  };
-
-  const getStatusColor = (transaction: TransactionHistoryItem) => {
-    const isSwap = transaction.type === 'swap';
-    const hasCombinedSwap = isSwap && transaction.inputSymbol && transaction.outputSymbol && transaction.inputValue && transaction.outputValue;
-    const isIncoming = transaction.direction === 'received';
-
-    if (hasCombinedSwap) return 'text-[#C2885B]';
-    return isIncoming ? 'text-emerald-500' : 'text-rose-500';
-  };
-
-  const formatTransactionLine = (transaction: TransactionHistoryItem) => {
-    const isSwap = transaction.type === 'swap';
-    const hasCombinedSwap = isSwap && transaction.inputSymbol && transaction.outputSymbol && transaction.inputValue && transaction.outputValue;
-    const isIncoming = transaction.direction === 'received';
-    const counterparty = isIncoming ? transaction.from : transaction.to;
-    const tokenDisplay = formatDisplayBalance(transaction.value);
-    const statusDisplay = STATUS_DISPLAY[transaction.status] ?? STATUS_DISPLAY.pending;
-    const directionIcon = getDirectionIcon(transaction);
-    const statusColor = getStatusColor(transaction);
-
-    const transactionLine = hasCombinedSwap ? (
-      <>
-        <p className="text-sm text-[#F5F3FF] truncate">Swap</p>
-        <div className="flex items-center gap-1.5 mt-0.5">
-          <img
-            src={`https://cryptologos.cc/logos/${String(transaction.inputSymbol ?? '').toLowerCase()}-${String(transaction.inputSymbol ?? '').toLowerCase()}-logo.png`}
-            alt=""
-            width={14}
-            height={14}
-            className="h-3.5 w-3.5 rounded-full"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-          />
-          <span className="text-xs text-[#A1A1AA] truncate">{transaction.inputSymbol} → {transaction.outputSymbol}</span>
-          <img
-            src={`https://cryptologos.cc/logos/${String(transaction.outputSymbol ?? '').toLowerCase()}-${String(transaction.outputSymbol ?? '').toLowerCase()}-logo.png`}
-            alt=""
-            width={14}
-            height={14}
-            className="h-3.5 w-3.5 rounded-full"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-          />
-        </div>
-      </>
-    ) : (
-      <p className="text-sm text-[#F5F3FF] truncate">
-        {transaction.direction === 'received' ? 'Received' : 'Sent'} {transaction.tokenSymbol} {isIncoming ? 'from' : 'to'}{' '}
-        <span className="text-[#71717A] truncate">{counterparty}</span>
-      </p>
-    );
-
-    const transactionAmount = hasCombinedSwap ? (
-      <div className="flex flex-col items-end gap-0.5">
-        <p className="font-mono text-xs font-medium text-rose-400">-{formatDisplayBalance(transaction.inputValue ?? '0')} {transaction.inputSymbol}</p>
-        <p className="font-mono text-xs font-medium text-emerald-400">+{formatDisplayBalance(transaction.outputValue ?? '0')} {transaction.outputSymbol}</p>
-      </div>
-    ) : (
-      <p className={`font-mono text-xs font-medium ${isIncoming ? 'text-emerald-400' : 'text-rose-400'}`}>
-        {isIncoming ? '+' : '-'}{tokenDisplay} {transaction.tokenSymbol}
-      </p>
-    );
-
-    const transactionStatus = (
-      <span className={`inline-block text-xs mt-1 ${
-        transaction.status === 'ok'
-          ? 'text-emerald-500'
-          : transaction.status === 'error'
-            ? 'text-red-400'
-            : 'text-[#71717A]'
-      }`}>
-        {transaction.status === 'ok' ? 'OK' : statusDisplay.label}
-      </span>
-    );
-
-    const transactionTimestamp = (
-      <p className="text-xs text-[#71717A]">{formatTimestamp(transaction.timestamp)}</p>
-    );
-
-    return { transactionLine, transactionAmount, transactionStatus, transactionTimestamp };
-  };
-
-  if (isHistoryLoading && transactions.length === 0) {
+  if (transactionsForChain.length === 0) {
     return (
-      <section className="px-2">
-        <div className="rounded-[20px] border border-white/5 bg-[#111216] p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-[#F5F3FF]">Recent Activity</h3>
-            <button onClick={onRefreshHistory} className="text-xs text-[#C2885B] hover:text-[#A166FF] transition-colors">
-              See All →
-            </button>
-          </div>
-          {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="py-2.5 border-b-0">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1B1D26] border border-white/[0.07]">
-                  <div className="h-4 w-4 rounded-full bg-[#2B2B2B]" />
-                </div>
-                <div className="flex-1">
-                  <div className="h-4 w-24 rounded bg-[#2B2B2B] mb-1" />
-                  <div className="h-3 w-32 rounded bg-[#1B1D26]" />
-                </div>
-                <div className="text-right">
-                  <div className="h-4 w-16 rounded bg-[#2B2B2B] mb-1" />
-                  <div className="h-3 w-20 rounded bg-[#1B1D26]" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ul className="pr-1 custom-scrollbar scrollbar-hide overflow-y-auto">
+        <li className="py-8 text-center text-sm text-[#A1A1AA]">No transactions yet.</li>
+      </ul>
     );
   }
 
   return (
-    <section className="px-2">
-      <div className="rounded-[20px] border border-white/5 bg-[#111216] p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-[#F5F3FF]">Recent Activity</h3>
-          <button onClick={onRefreshHistory} className="text-xs text-[#C2885B] hover:text-[#A166FF] transition-colors">
-            See All →
-          </button>
-        </div>
-        <div className="space-y-1.5">
-          {transactions.length === 0 && (
-            <p className="py-4 text-center text-sm text-[#71717A]">No recent transactions</p>
-          )}
-          {!isHistoryLoading && !historyError && transactions.length > 0 && (
-            <div className="pr-1 custom-scrollbar scrollbar-hide overflow-y-auto">
-              {transactions
-                .filter((tx) => tx.chainKey === activeChainKey)
-                .slice(0, 2)
-                .map((transaction) => {
-                  const { transactionLine, transactionAmount, transactionStatus, transactionTimestamp } = formatTransactionLine(transaction);
-                  return (
-                    <div key={transaction.hash} className="flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-white/[0.025] transition-colors duration-180">
-                      {transactionStatus}
-                      <div className="flex-1 min-w-0">
-                        {transactionLine}
-                      </div>
-                      <div className="text-right">
-                        {transactionAmount}
-                      </div>
-                      <div className="text-right text-xs text-[#71717A]">{transactionTimestamp}</div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-          {historyError && (
-            <p className="py-4 text-center text-sm text-rose-400">{historyError}</p>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-};
+    <ul className="pr-1 custom-scrollbar scrollbar-hide overflow-y-auto space-y-4">
+      {transactionsForChain.map((transaction) => {
+        const isSwap = transaction.type === 'swap';
+        const hasCombinedSwap = isSwap && transaction.inputSymbol && transaction.outputSymbol && transaction.inputValue && transaction.outputValue;
+        const directionIcon = hasCombinedSwap ? (
+          <ArrowUpDown className="h-4 w-4 text-[#C2885B]" />
+        ) : transaction.direction === 'received' ? (
+          <ArrowDownLeft className="h-4 w-4 text-emerald-500/70" />
+        ) : (
+          <ArrowUpRight className="h-4 w-4 text-rose-500/70" />
+        );
 
-export default TransactionHistory;
+        const counterparty = transaction.direction === 'sent' ? transaction.to : transaction.from;
+        const tokenDisplay = formatDisplayBalance(transaction.value);
+        const statusDisplay = {
+          ok: { label: 'Success' },
+          error: { label: 'Failed' },
+          pending: { label: 'Pending' },
+          confirming: { label: 'Confirming' },
+        }[transaction.status] ?? { label: 'Pending' };
+
+        const hasCombinedSwap2 = isSwap && transaction.inputSymbol && transaction.outputSymbol && transaction.inputValue && transaction.outputValue;
+
+        const feeElement = transaction.feeValue && transaction.feeValue !== '0' ? (
+          <p className="text-[11px] text-[#71717A] mt-0.5">
+            Fee: {transaction.feeValue} {transaction.inputSymbol}
+          </p>
+        ) : null;
+
+        return (
+          <li key={transaction.hash}>
+            <a
+              href={`${getExplorerUrlForChain(activeChainKey)}/tx/${transaction.hash}`}
+              target="_blank"
+              rel="noreferrer"
+              className={`block py-4 border-b-0 transition-colors duration-180 hover:bg-white/[0.025] cursor-pointer ${isSwap ? 'bg-[#16171C]/5 border-[#16171C]/20' : ''} ${transaction.status === 'error' ? 'opacity-50' : ''}`}
+            >
+              <div className="flex items-start justify-between gap-3 min-w-0">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1B1D26] border border-white/[0.07]">
+                    {directionIcon}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-[#F4F4F5] truncate">
+                      {hasCombinedSwap2 ? 'Swap' : (transaction.direction === 'received' ? 'Received' : 'Sent')}
+                    </p>
+                    {hasCombinedSwap2 ? (
+                      <p className="text-sm text-[#A1A1AA] truncate">
+                        {transaction.inputSymbol} → {transaction.outputSymbol}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-[#A1A1AA] truncate">
+                        {truncateAddress(counterparty)}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#71717A]">{formatTimestamp(transaction.timestamp)}</p>
+                  </div>
+                </div>
+                <div className="text-right pl-2 shrink-0 flex flex-col items-end justify-between">
+                  <div>
+                    {hasCombinedSwap2 ? (
+                      <>
+                        <p className="font-semibold text-[#F4F4F5] font-variant-numeric-tabular">
+                          -{transaction.inputValue} {transaction.inputSymbol}
+                        </p>
+                        <p className="font-medium text-[#A1A1AA] font-variant-numeric-tabular">
+                          +{transaction.outputValue} {transaction.outputSymbol}
+                        </p>
+                        {feeElement}
+                      </>
+                    ) : (
+                      <p className={`font-semibold ${transaction.direction === 'sent' ? 'text-rose-400' : 'text-emerald-400'} font-variant-numeric-tabular`}>
+                        {transaction.direction === 'sent' ? '-' : '+'}{tokenDisplay} {transaction.tokenSymbol}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className={`inline-block text-xs mt-1 ${transaction.status === 'ok' ? 'text-emerald-500' : transaction.status === 'error' ? 'text-red-400' : 'text-[#71717A]'}`}>
+                      {transaction.status === 'ok' ? 'OK' : statusDisplay.label}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#71717A] opacity-60 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                </div>
+              </div>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+});
+
+function truncateAddress(value: string) {
+  const normalized = String(value ?? '').trim();
+  if (!normalized) return 'Unknown';
+  if (normalized.length <= 10) return normalized;
+  return `${normalized.slice(0, 6)}…${normalized.slice(-4)}`;
+}
