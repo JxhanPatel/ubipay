@@ -4,6 +4,7 @@ import { formatDisplayBalance } from '../../features/balance/balance';
 import { type AssetOption } from '../../features/app/assets';
 import type { TransactionHistoryItem } from '../../features/app/transactionHistory';
 import { STATUS_DISPLAY, truncateAddress } from '../../features/app/utils';
+import { ActivitySkeleton } from '../ui/ActivitySkeleton';
 import { TokenIcon } from '../ui/TokenIcon';
 
 type AssetDetailModalProps = {
@@ -34,6 +35,7 @@ export const AssetDetailModal = memo(function AssetDetailModal({
     decimals: 6,
   };
   const assetTransactions = transactions.filter((tx) => tx.tokenSymbol === detailAsset.symbol);
+  const showSkeleton = isHistoryLoading && assetTransactions.length === 0;
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D] px-4">
@@ -74,35 +76,31 @@ export const AssetDetailModal = memo(function AssetDetailModal({
 
         <div className="mb-3 flex items-center justify-between pb-2 pt-1">
           <p className="text-small text-[#71717A]">Activity</p>
-          <button
-            onClick={onRefreshHistory}
-            className="flex items-center gap-1.5 text-xs text-[#A1A1AA] transition-colors duration-180 hover:text-[#C2885B]"
-          >
-            <RefreshCcw className="h-3 w-3" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-3">
+            {isHistoryLoading ? (
+              <span className="flex items-center gap-1.5 text-[11px] text-[#71717A]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C2885B]"
+                />
+                {showSkeleton ? 'Loading…' : 'Updating…'}
+              </span>
+            ) : null}
+            <button
+              onClick={onRefreshHistory}
+              className="flex items-center gap-1.5 text-xs text-[#A1A1AA] transition-colors duration-180 hover:text-[#C2885B]"
+            >
+              <RefreshCcw className="h-3 w-3" />
+              Refresh
+            </button>
+          </div>
         </div>
 
-        <div className="pr-1 custom-scrollbar scrollbar-hide overflow-y-auto">
-          {isHistoryLoading && transactions.length === 0 ? (
-            Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="py-4 border-b-0">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1B1D26] border border-white/[0.07]">
-                    <div className="h-4 w-4 rounded-full bg-[#2B2B2B]" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="h-4 w-24 rounded bg-[#2B2B2B] mb-1"></div>
-                    <div className="h-3 w-32 rounded bg-[#1B1D26]"></div>
-                  </div>
-                  <div className="text-right">
-                    <div className="h-4 w-16 rounded bg-[#2B2B2B] mb-1"></div>
-                    <div className="h-3 w-20 rounded bg-[#1B1D26]"></div>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : null}
+        <div
+          className="pr-1 custom-scrollbar scrollbar-hide overflow-y-auto"
+          aria-busy={isHistoryLoading}
+        >
+          {showSkeleton ? <ActivitySkeleton rows={4} label="Loading asset activity" /> : null}
 
           {!isHistoryLoading && assetTransactions.length === 0 ? (
             <div className="py-8 text-center text-sm text-[#A1A1AA]">

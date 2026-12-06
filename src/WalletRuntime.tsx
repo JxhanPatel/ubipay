@@ -1180,7 +1180,11 @@ function App({
 
         <HoldingsList visibleAssets={visibleAssets} onSelectAsset={setSelectedAssetDetail} />
 
-        <RecentActivityWidget transactions={transactions} onSeeAll={handleShowHistory} />
+        <RecentActivityWidget
+          transactions={transactions}
+          isHistoryLoading={isHistoryLoading}
+          onSeeAll={handleShowHistory}
+        />
 
         {copied ? <p className="text-center text-[11px] font-medium text-[#C2885B]">Address copied</p> : null}
       </div>

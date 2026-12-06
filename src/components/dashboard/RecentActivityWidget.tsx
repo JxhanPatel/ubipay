@@ -3,31 +3,48 @@ import { ArrowDownLeft, ArrowUpDown, ArrowUpRight } from 'lucide-react';
 import { formatDisplayBalance } from '../../features/balance/balance';
 import type { TransactionHistoryItem } from '../../features/app/transactionHistory';
 import { truncateAddress } from '../../features/app/utils';
+import { ActivitySkeleton } from '../ui/ActivitySkeleton';
 import { TokenIcon } from '../ui/TokenIcon';
 
 type RecentActivityWidgetProps = {
   transactions: TransactionHistoryItem[];
+  isHistoryLoading: boolean;
   onSeeAll: () => void;
 };
 
 export const RecentActivityWidget = memo(function RecentActivityWidget({
   transactions,
+  isHistoryLoading,
   onSeeAll,
 }: RecentActivityWidgetProps) {
+  const showSkeleton = isHistoryLoading && transactions.length === 0;
+
   return (
     <section className="px-2">
       <div className="rounded-[20px] border border-white/5 bg-[#111216] p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-[#F5F3FF]">Recent Activity</h3>
-          <button
-            onClick={onSeeAll}
-            className="text-xs text-[#C2885B] hover:text-[#A166FF] transition-colors"
-          >
-            See All →
-          </button>
+          <div className="flex items-center gap-3">
+            {isHistoryLoading ? (
+              <span className="flex items-center gap-1.5 text-[11px] text-[#71717A]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C2885B]"
+                />
+                {showSkeleton ? 'Loading…' : 'Updating…'}
+              </span>
+            ) : null}
+            <button
+              onClick={onSeeAll}
+              className="text-xs text-[#C2885B] hover:text-[#A166FF] transition-colors"
+            >
+              See All →
+            </button>
+          </div>
         </div>
         <div className="space-y-1.5">
-          {transactions.slice(0, 2).map((transaction) => {
+          {showSkeleton ? <ActivitySkeleton rows={2} compact label="Loading recent activity" /> : null}
+          {!showSkeleton && transactions.slice(0, 2).map((transaction) => {
             const isSwap = transaction.type === 'swap';
             const hasCombinedSwap =
               isSwap &&
@@ -110,7 +127,7 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
               </div>
             );
           })}
-          {transactions.length === 0 ? (
+          {!isHistoryLoading && transactions.length === 0 ? (
             <p className="py-4 text-center text-sm text-[#71717A]">No recent transactions</p>
           ) : null}
         </div>
