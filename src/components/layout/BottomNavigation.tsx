@@ -23,11 +23,12 @@ export const BottomNavigation = memo(function BottomNavigation({
       <div className="relative mx-auto flex h-[72px] max-w-md items-center justify-around">
         {/* Left: Contacts */}
         <button
-          onClick={() => setShowContacts(true)}
+          onClick={() => setShowContacts(!showContacts)}
           className="group flex h-11 w-11 items-center justify-center rounded-full transition-fast hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
           aria-label="Contacts"
+          aria-pressed={showContacts}
         >
-          <Users className="h-5 w-5 text-[#71717A] transition-fast group-hover:text-[#A1A1AA]" />
+          <Users className={`h-5 w-5 transition-fast group-hover:text-[#A1A1AA] ${showContacts ? 'text-[#F2F0EC]' : 'text-[#71717A]'}`} />
         </button>
 
         {/* Center: Scan — primary action, filled copper accent for distinction */}
@@ -44,8 +45,9 @@ export const BottomNavigation = memo(function BottomNavigation({
           onClick={() => setShowSettings(true)}
           className="group flex h-11 w-11 items-center justify-center rounded-full transition-fast hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
           aria-label="Settings"
+          aria-pressed={showSettings}
         >
-          <Settings className="h-5 w-5 text-[#71717A] transition-fast group-hover:text-[#A1A1AA]" />
+          <Settings className={`h-5 w-5 transition-fast group-hover:text-[#A1A1AA] ${showSettings ? 'text-[#F2F0EC]' : 'text-[#71717A]'}`} />
         </button>
       </div>
     </nav>

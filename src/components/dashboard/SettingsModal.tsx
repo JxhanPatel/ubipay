@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { AlertTriangle, ChevronRight, LoaderCircle, Plus, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, ChevronRight, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import type { AccountMeta } from '../../features/accounts/accounts';
 
 type SettingsModalProps = {
@@ -57,15 +57,10 @@ export const SettingsModal = memo(function SettingsModal({
         <div className="mt-6 space-y-3">
           <button
             onClick={onOpenContacts}
-            className="flex w-full items-center justify-between rounded-2xl border border-white/[0.06] bg-[#16171C] px-4 py-3 text-left text-[#F5F3FF] transition hover:border-[#C2885B]/40"
+            className="flex w-full items-center justify-between rounded-[16px] bg-[#131217] px-4 py-3.5 text-left text-[#F2F0EC] transition-fast hover:bg-[#1b1a1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0C10]"
           >
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.06] bg-[#111216]">
-                <Users className="h-4 w-4 text-[#C2885B]" />
-              </div>
-              <span className="text-sm font-medium">Manage Contacts</span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-[#A1A1AA]" />
+            <span className="text-[15px] font-medium">Manage Contacts</span>
+            <ChevronRight className="h-4 w-4 text-[#8A8187]" />
           </button>
 
           <div className="mb-1 pt-2">

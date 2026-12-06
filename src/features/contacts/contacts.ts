@@ -165,7 +165,7 @@ export const formatContactLabel = (contact: Contact): string => {
 
 export const filterContacts = (contacts: Contact[], query: string): Contact[] => {
   const trimmedQuery = query.trim().toLowerCase();
-  
+
   if (!trimmedQuery) {
     return contacts;
   }
@@ -173,7 +173,119 @@ export const filterContacts = (contacts: Contact[], query: string): Contact[] =>
   return contacts.filter(contact => {
     const label = contact.label?.toLowerCase() || '';
     const address = contact.address?.toLowerCase() || '';
-    
+
     return label.includes(trimmedQuery) || address.includes(trimmedQuery);
   });
+};
+
+const CONTACT_TINTS: Array<{ bg: string; ink: string }> = [
+  { bg: '#2b2118', ink: '#d4a676' },
+  { bg: '#1f2a24', ink: '#7fae8f' },
+  { bg: '#242028', ink: '#b3a0c4' },
+  { bg: '#2a2020', ink: '#c98f8a' },
+  { bg: '#1e2630', ink: '#8aa6c4' },
+  { bg: '#2a2714', ink: '#c4b36a' },
+];
+
+const hashAddress = (address: string): number => {
+  const normalized = String(address ?? '').toLowerCase();
+  let hash = 0;
+  for (let index = 0; index < normalized.length; index += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(index)) >>> 0;
+  }
+  return hash;
+};
+
+/** Stable, pale identity tint for a contact — never the brand accent. */
+export const contactTint = (contact: Contact): { bg: string; ink: string } => {
+  const index = hashAddress(contact.address) % CONTACT_TINTS.length;
+  return CONTACT_TINTS[index];
+};
+
+/** Up to two initials from the label, or the first address characters. */
+export const contactInitials = (contact: Contact): string => {
+  const label = String(contact.label ?? '').trim();
+  if (label) {
+    const parts = label.split(/\s+/).filter(Boolean).slice(0, 2);
+    const initials = parts.map((part) => part[0]?.toUpperCase() ?? '').join('');
+    if (initials) {
+      return initials;
+    }
+  }
+
+  const address = String(contact.address ?? '').trim();
+  return address.length >= 4 ? address.slice(2, 4).toUpperCase() : '··';
+};
+
+const DAY_MS = 86_400_000;
+
+const startOfDay = (value: number): number => {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+};
+
+/** Human, relative "last used" label: Today, Yesterday, N days, N weeks. */
+export const relativeLastUsed = (lastUsedAt: number, now: number = Date.now()): string => {
+  const used = Number(lastUsedAt ?? 0);
+  if (!Number.isFinite(used) || used <= 0) {
+    return 'Never';
+  }
+
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(used)) / DAY_MS);
+  if (dayDiff <= 0) {
+    return 'Today';
+  }
+  if (dayDiff === 1) {
+    return 'Yesterday';
+  }
+  if (dayDiff < 7) {
+    return `${dayDiff} days`;
+  }
+  if (dayDiff < 30) {
+    const weeks = Math.floor(dayDiff / 7);
+    return `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`;
+  }
+  if (dayDiff < 365) {
+    const months = Math.floor(dayDiff / 30);
+    return `${months} ${months === 1 ? 'month' : 'months'}`;
+  }
+  const years = Math.floor(dayDiff / 365);
+  return `${years} ${years === 1 ? 'year' : 'years'}`;
+};
+
+export type ContactRecencyGroup = 'Today' | 'This week' | 'Earlier';
+
+export type ContactGroup = {
+  label: ContactRecencyGroup;
+  contacts: Contact[];
+};
+
+/** Groups an already recency-sorted list into Today / This week / Earlier. */
+export const groupContactsByRecency = (
+  contacts: Contact[],
+  now: number = Date.now(),
+): ContactGroup[] => {
+  const todayStart = startOfDay(now);
+  const weekStart = todayStart - 6 * DAY_MS;
+
+  const groups: ContactGroup[] = [
+    { label: 'Today', contacts: [] },
+    { label: 'This week', contacts: [] },
+    { label: 'Earlier', contacts: [] },
+  ];
+
+  for (const contact of contacts) {
+    const used = Number(contact.lastUsedAt ?? 0);
+    const usedStart = startOfDay(used > 0 ? used : 0);
+    if (usedStart >= todayStart) {
+      groups[0].contacts.push(contact);
+    } else if (usedStart >= weekStart) {
+      groups[1].contacts.push(contact);
+    } else {
+      groups[2].contacts.push(contact);
+    }
+  }
+
+  return groups.filter((group) => group.contacts.length > 0);
 };

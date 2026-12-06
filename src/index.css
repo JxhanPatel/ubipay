@@ -2,6 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Contact module — true-black-flat move, brand palette kept.
+   Elevation by lightness alone; accent on data only; one radius system. */
+:root {
+  --contact-ground: #0d0c10;
+  --contact-surface: #131217;
+  --contact-raised: #1b1a1f;
+  --contact-rule: #1f1e24;
+  --contact-ink: #f2f0ec;
+  --contact-ink-2: #8a8187;
+  --contact-ink-3: #5c565a;
+  --contact-accent: #c2885b;
+  --contact-accent-soft: #d4a676;
+  --contact-positive: #3d7a5f;
+  --contact-negative: #a85a4d;
+  --contact-radius-card: 16px;
+  --contact-radius-control: 999px;
+  --contact-row-height: 72px;
+  --contact-gap: 8px;
+  --contact-pad: 20px;
+}
+
 /* Light theme */
 :root,
 [data-theme="light"] {
@@ -264,10 +285,31 @@
     animation: copy-pulse 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Contact detail sheet — signature move: 12px rise + fade (floats, so shadow allowed) */
+  @keyframes contact-sheet-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .contact-sheet-enter {
+    animation: contact-sheet-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   /* Reduced-motion override for identity reveal */
   @media (prefers-reduced-motion: reduce) {
     .arc-reveal,
     .arc-reveal-delay {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .contact-sheet-enter {
       animation: none !important;
       opacity: 1 !important;
       transform: none !important;

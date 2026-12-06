@@ -3,7 +3,8 @@ import { CheckCircle2, ExternalLink, LoaderCircle, Users } from 'lucide-react';
 import AssetSelector from '../dashboard/AssetSelector';
 import { formatAmountForInput, formatDisplayBalance, getAssetDecimals, getAssetUsdValue } from '../../features/balance/balance';
 import { buildFeeSummary } from '../../features/gas/gasEstimate';
-import { type Contact, formatContactLabel } from '../../features/contacts/contacts';
+import { type Contact } from '../../features/contacts/contacts';
+import { ContactRow } from '../../features/contacts/ContactRow';
 import { getExplorerUrlForChain, looksLikeArcNameHandle } from '../../features/app/utils';
 import type { AssetOption } from '../../features/app/assets';
 
@@ -148,7 +149,7 @@ export const SendModal = memo(function SendModal({
                     <div className="mt-3 flex items-center justify-between text-sm text-[#A1A1AA]">
                       <span>Recipient</span>
                       <div className="flex items-center gap-2">
-                        <span className="text-[#F5F3FF] font-mono text-xs">{recipientDisplay}</span>
+                        <span className="text-[#F5F3FF] font-mono text-xs">{recipientDisplay}</span> {/* taste-skill-ignore: recipient address is an ID/code context */}
                         {longEnough ? (
                           <button
                             type="button"
@@ -284,38 +285,23 @@ export const SendModal = memo(function SendModal({
                   </div>
 
                   {showContactPicker ? (
-                    <div className="mt-2 rounded-2xl border border-white/[0.06] bg-[#111216] p-2">
+                    <div className="mt-2 rounded-[16px] bg-[#111216] p-2">
                       {contacts.length === 0 ? (
-                        <div className="rounded-xl border border-white/[0.06] bg-[#16171C] px-3 py-3 text-xs text-[#A1A1AA]">
-                          No saved contacts yet.
+                        <div className="px-3 py-3 text-[13px] text-[#A1A1AA]">
+                          No contacts yet. Save an address after a send, or add one now.
                         </div>
                       ) : (
-                        <div className="max-h-48 space-y-2 overflow-y-auto">
+                        <div className="max-h-48 overflow-y-auto flex flex-col gap-1">
                           {contacts.map((contact) => (
-                            <button
+                            <ContactRow
                               key={contact.id}
-                              type="button"
-                              onClick={() => {
+                              contact={contact}
+                              compact
+                              onSelect={(contactAddress) => {
                                 setShowContactPicker(false);
-                                onSelectContact(contact.address);
+                                onSelectContact(contactAddress);
                               }}
-                              className="flex w-full items-center gap-2 rounded-xl border border-white/[0.06] bg-[#16171C] px-3 py-2 text-left transition hover:border-[#C2885B]/40"
-                            >
-                              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#C2885B]/15 text-[10px] font-semibold text-[#C2885B]">
-                                {formatContactLabel(contact)
-                                  .split(/\s+/)
-                                  .filter(Boolean)
-                                  .slice(0, 2)
-                                  .map((part) => part[0]?.toUpperCase() ?? '')
-                                  .join('') || contact.address.slice(2, 4).toUpperCase()}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-xs font-medium text-[#F5F3FF]">
-                                  {formatContactLabel(contact)}
-                                </p>
-                                <p className="truncate text-[11px] text-[#A1A1AA]">{contact.address}</p>
-                              </div>
-                            </button>
+                            />
                           ))}
                         </div>
                       )}
@@ -379,7 +365,7 @@ export const SendModal = memo(function SendModal({
                 ) : null}
                 {isResolvingArcName ? (
                   <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#C2885B]/30 bg-[#0B0C11] px-3 py-1 text-[11px] text-[#C2885B]">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#C2885B]" />
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#C2885B]" />{/* taste-skill-ignore: transient loading indicator, not a resting attention loop */}
                     Resolving ArcName handle…
                   </div>
                 ) : null}

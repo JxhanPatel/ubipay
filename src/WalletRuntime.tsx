@@ -80,6 +80,7 @@ import {
   ARC_EXPLORER_API_URL,
   ARC_RPC_URL,
   NATIVE_VALUE_DECIMALS,
+  getExplorerUrlForChain,
   isValidPrivateKey,
   parseScanPayload,
   parseWalletInput,
@@ -115,7 +116,7 @@ const SettingsModal = lazy(() => import('./components/dashboard/SettingsModal'))
 const ReceiveModal = lazy(() => import('./components/modals/ReceiveModal'));
 const RequestFlow = lazy(() => import('./features/assets/RequestFlow'));
 const ScannerModal = lazy(() => import('./components/modals/ScannerModal'));
-const ContactsModal = lazy(() => import('./components/modals/ContactsModal'));
+const ContactsScreen = lazy(() => import('./features/contacts/ContactsScreen'));
 const SendFlow = lazy(() => import('./features/send/SendFlow'));
 
 
@@ -769,6 +770,11 @@ function App({
     }
   };
 
+  const handleEditContactLabel = (address: string, label: string) => {
+    const nextContacts = saveContact(address, label || undefined);
+    setContacts(nextContacts);
+  };
+
   const handleConfirmMnemonicSave = () => {
     setPendingMnemonic(null);
     setShowMnemonicReveal(false);
@@ -1268,8 +1274,10 @@ function App({
         ) : null}
 
         {showContacts ? (
-          <ContactsModal
+          <ContactsScreen
             contacts={contacts}
+            transactions={transactions}
+            explorerUrl={getExplorerUrlForChain(activeChainKey)}
             addContactInput={addContactInput}
             addContactLabel={addContactLabel}
             addContactError={addContactError}
@@ -1282,13 +1290,15 @@ function App({
             }}
             onChangeAddContactLabel={setAddContactLabel}
             onAddContact={() => void handleAddContact()}
-            onSelectContact={(contactAddress) => {
+            onSendTo={(contactAddress) => {
               setShowContacts(false);
               openSendModal({ recipient: contactAddress });
             }}
             onRemoveContact={(contactAddress) => {
               setContacts(removeContact(contactAddress));
             }}
+            onEditContactLabel={handleEditContactLabel}
+            resolveArcHandle={(contactAddress) => resolveArcNameReverse(contactAddress, provider)}
             onClose={() => setShowContacts(false)}
           />
         ) : null}
