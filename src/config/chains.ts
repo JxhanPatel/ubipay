@@ -28,7 +28,7 @@ export const CHAIN_REGISTRY: Record<string, ChainConfig> = {
     shortName: 'Arc',
     chainId: 5042002,
     rpcUrls: [
-      'https://rpc.testnet.arc.network',
+      'https://rpc.testnet.arc.io',
       'https://5042002.rpc.thirdweb.com',
     ],
     explorerUrl: 'https://testnet.arcscan.app',
