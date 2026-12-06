@@ -5,6 +5,15 @@ const ARCNAME_FALLBACK_LOOKUP: Record<string, string> = {
 };
 
 const ARCNAME_PROTOCOL_REGISTRY_ADDRESS = '0x0000000000000000000000000000000000000000';
+const hasLiveArcNameRegistry = !/^0x0{40}$/i.test(ARCNAME_PROTOCOL_REGISTRY_ADDRESS);
+
+const reverseLookupCache = new Map<string, string | null>();
+const forwardLookupCache = new Map<string, string>();
+
+export const clearArcNameCache = (): void => {
+  reverseLookupCache.clear();
+  forwardLookupCache.clear();
+};
 
 const ARCNAME_REGISTRY_ABI = [
   'function resolve(string identifier) view returns (address)',
@@ -20,6 +29,10 @@ const getLiveRegistryResolver = (provider: ethers.Provider) => {
 // Tries the fallback registry first, then the live registry's getPrimaryAddress or reverse.
 export const resolveArcNameReverse = async (address: string, provider: ethers.Provider): Promise<string | null> => {
   const checksum = ethers.getAddress(address);
+  const cacheKey = checksum.toLowerCase();
+  if (reverseLookupCache.has(cacheKey)) {
+    return reverseLookupCache.get(cacheKey) ?? null;
+  }
 
   // 1. Check fallback registry reverse lookup
   // Map of handle -> address; we look for the address value that matches
@@ -27,11 +40,12 @@ export const resolveArcNameReverse = async (address: string, provider: ethers.Pr
     ([, addr]) => ethers.getAddress(addr) === checksum,
   );
   if (fallbackHandle) {
+    reverseLookupCache.set(cacheKey, fallbackHandle[0]);
     return fallbackHandle[0];
   }
 
   // 2. Try live registry reverse via getPrimaryAddress if the ABI supports it
-  try {
+  if (hasLiveArcNameRegistry) try {
     const registry = getLiveRegistryResolver(provider);
     try {
       const primaryAddress: string = await registry.getPrimaryAddress(checksum);
@@ -41,6 +55,7 @@ export const resolveArcNameReverse = async (address: string, provider: ethers.Pr
           ([, a]) => ethers.getAddress(a) === primaryAddress,
         );
         if (handle) {
+          reverseLookupCache.set(cacheKey, handle[0]);
           return handle[0];
         }
       }
@@ -52,6 +67,7 @@ export const resolveArcNameReverse = async (address: string, provider: ethers.Pr
   }
 
   // 3. If there's a fallback but no reverse, return null
+  reverseLookupCache.set(cacheKey, null);
   return null;
 };
 
@@ -77,13 +93,23 @@ export const resolveArcName = async (identifier: string, provider: ethers.Provid
     return ethers.getAddress(fallbackAddress);
   }
 
+  if (forwardLookupCache.has(normalizedLower)) {
+    return forwardLookupCache.get(normalizedLower)!;
+  }
+
+  if (!hasLiveArcNameRegistry) {
+    throw new Error(`Unable to resolve ArcName handle "${input}". Supported handles include "jxhan.arc".`);
+  }
+
   try {
     const registry = getLiveRegistryResolver(provider);
     const liveAddress = await registry.resolve(input);
     const normalizedResolvedAddress = typeof liveAddress === 'string' ? liveAddress : '';
 
     if (normalizedResolvedAddress && /^0x[a-fA-F0-9]{40}$/.test(normalizedResolvedAddress)) {
-      return ethers.getAddress(normalizedResolvedAddress);
+      const checksum = ethers.getAddress(normalizedResolvedAddress);
+      forwardLookupCache.set(normalizedLower, checksum);
+      return checksum;
     }
   } catch {
     // Fall through to the friendly user-facing error below.

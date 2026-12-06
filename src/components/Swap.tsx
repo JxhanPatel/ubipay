@@ -2,18 +2,12 @@ import { useState, useRef, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUpDown, ChevronDown, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react';
 import { ethers } from 'ethers';
-import { getSwapQuote, buildSwapTransactionPlan, buildTokenApprovalPlan, validateSwapAmount, getTokenAddress, UNISWAP_V3_ROUTER_ABI, UNISWAP_V3_ROUTER_ADDRESS, DEFAULT_SLIPPAGE_TOLERANCE, SWAP_DEADLINE_SECONDS } from '../features/swap/swap';
+import { getSwapQuote, buildSwapTransactionPlan, buildTokenApprovalPlan, validateSwapAmount, getTokenAddress, UNISWAP_V3_ROUTER_ABI, UNISWAP_V3_ROUTER_ADDRESS, ERC20_ALLOWANCE_ABI, DEFAULT_SLIPPAGE_TOLERANCE, SWAP_DEADLINE_SECONDS } from '../features/swap/swap';
+import { estimateNetworkFee } from '../features/send/networkFee';
 import { getChainConfig } from '../config/chains';
 import { formatGasFeeUsdc } from '../features/gas/gasEstimate';
 import { getAssetUsdPrice, getAssetUsdValue, formatTokenBalance, getAssetDecimals } from '../features/balance/balance';
-import usdcSvg from '../assets/usdc.svg';
-import eurcSvg from '../assets/eurc.svg';
-
-
-const ASSET_ICON_URLS: Record<string, string> = {
-  USDC: usdcSvg,
-  EURC: eurcSvg,
-};
+import { TokenIcon } from './ui/TokenIcon';
 
 type AssetOption = {
   key: string;
@@ -79,6 +73,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
   const fromDropdownRef = useRef<HTMLDivElement>(null);
   const toDropdownRef = useRef<HTMLDivElement>(null);
+  const gasGenerationRef = useRef(0);
 
   // Swap (Uniswap router-based) is only live on Arc Testnet. On Aevum Testnet
   // there is no swap router/liquidity configured yet, so surface a coming-soon
@@ -118,40 +113,35 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
   // Update positions on window resize or scroll
   useEffect(() => {
-    const handleResize = () => {
-      if (openDropdown === 'from' && fromDropdownRef.current) {
-        const rect = fromDropdownRef.current.getBoundingClientRect();
-        const width = Math.max(rect.width, 240);
-        const maxAvailableWidth = window.innerWidth - 16;
-        const clampedWidth = width > maxAvailableWidth ? maxAvailableWidth : width;
-        const height = rect.height;
-        const x = Math.min(rect.left, window.innerWidth - clampedWidth - 8);
-        const y = Math.min(rect.bottom, window.innerHeight - height - 8);
-        setDropdownPositions(prev => ({
-          ...prev,
-          from: { x, y, width: clampedWidth }
-        }));
-      }
-      if (openDropdown === 'to' && toDropdownRef.current) {
-        const rect = toDropdownRef.current.getBoundingClientRect();
-        const width = Math.max(rect.width, 240);
-        const maxAvailableWidth = window.innerWidth - 16;
-        const clampedWidth = width > maxAvailableWidth ? maxAvailableWidth : width;
-        const height = rect.height;
-        const x = Math.min(rect.left, window.innerWidth - clampedWidth - 8);
-        const y = Math.min(rect.bottom, window.innerHeight - height - 8);
-        setDropdownPositions(prev => ({
-          ...prev,
-          to: { x, y, width: clampedWidth }
-        }));
-      }
+    if (!openDropdown) return;
+    let frame = 0;
+
+    const update = () => {
+      const ref = openDropdown === 'from' ? fromDropdownRef : toDropdownRef;
+      if (!ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      const width = Math.min(Math.max(rect.width, 240), window.innerWidth - 16);
+      const x = Math.min(rect.left, window.innerWidth - width - 8);
+      const y = Math.min(rect.bottom, window.innerHeight - rect.height - 8);
+      setDropdownPositions((prev) => ({
+        ...prev,
+        [openDropdown]: { x, y, width },
+      }));
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
     };
 
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('scroll', handleResize);
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('scroll', schedule, { passive: true });
     return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('scroll', handleResize);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
     };
   }, [openDropdown]);
 
@@ -243,15 +233,16 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     }
   }, [swapStatus]);
 
-  // Estimate gas fee when quote or tokens change
+  // A quote commits to its input amount, so amount edits do not trigger gas
+  // work. Editing the amount invalidates the quote in updateAmount().
   useEffect(() => {
-    if (quote && amount && wallet?.address) {
-      estimateGasFee();
+    if (quote && wallet?.address) {
+      void estimateGasFee();
     } else {
       setGasFeeUsdc(null);
       setGasFeeError(null);
     }
-  }, [quote, amount, fromToken, toToken]);
+  }, [quote, fromToken, toToken, wallet?.address]);
 
   // Prevent selecting the same token for both from and to
   const canSelectFrom = (token: string) => token !== toToken;
@@ -270,13 +261,22 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     return tokenAssets.find((a) => a.symbol === symbol);
   };
 
+  const updateAmount = (value: string) => {
+    setAmount(value);
+    setQuote(null);
+    setActionStage('get-quote');
+    setGasFeeUsdc(null);
+    setGasFeeError(null);
+    setGasFeeWarning(null);
+  };
+
   const handleGetQuote = async () => {
     setIsLoading(true);
     setError(null);
     setSwapStatus('idle');
     try {
       validateSwapAmount(amount, fromToken, getTokenBalance(fromToken));
-      const result = await getSwapQuote(fromToken, toToken, amount);
+      const result = await getSwapQuote(fromToken, toToken, amount, { provider });
       setQuote({ from: fromToken, inputAmount: result.inputAmount, outputAmount: result.outputAmount, rate: result.rate });
       setActionStage('review'); // Transition to review stage after getting quote
     } catch (e: any) {
@@ -296,26 +296,22 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
   const DEFAULT_SWAP_GAS_LIMIT = 250000n;
 
   const estimateGasFee = async () => {
-    if (!quote || !amount) return;
-    
+    if (!quote) return;
+    const generation = ++gasGenerationRef.current;
+
     setIsEstimatingGasFee(true);
     setGasFeeError(null);
     setGasFeeWarning(null);
-    
+
     try {
-      // Build the swap transaction plan to get the router address
       const plan = buildSwapTransactionPlan(quote, wallet.address || '0x');
-      
-      // Build the swap calldata using the router interface
       const routerInterface = new ethers.Interface(UNISWAP_V3_ROUTER_ABI);
       const fromTokenAddress = getTokenAddress(fromToken);
       const toTokenAddress = getTokenAddress(toToken);
       const path = [fromTokenAddress, toTokenAddress];
-      
       const inputAmount = ethers.parseUnits(quote.inputAmount, getAssetDecimals(fromToken));
       const amountOutMinimum = ethers.parseUnits(quote.outputAmount, getAssetDecimals(toToken));
       const deadline = quote.deadline || (Math.floor(Date.now() / 1000) + SWAP_DEADLINE_SECONDS);
-      
       const calldata = routerInterface.encodeFunctionData('swapExactTokensForTokens', [
         inputAmount,
         amountOutMinimum,
@@ -323,56 +319,38 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
         wallet.address || '0x',
         deadline,
       ]);
-      
-      // Estimate gas limit for the swap transaction
-      let gasLimit: bigint;
-      try {
-        gasLimit = await provider.estimateGas({
-          from: wallet.address || '0x',
-          to: plan.router,
-          data: calldata,
-        });
-      } catch (err) {
-        // Check if this is the specific "missing revert data" error (CALL_EXCEPTION)
-        const error = err as any;
-        if (error?.code === 'CALL_EXCEPTION' && error?.message?.includes('missing revert data')) {
-          // Use fallback gas limit and set a warning
-          gasLimit = DEFAULT_SWAP_GAS_LIMIT;
-          setGasFeeWarning('Gas estimation unavailable — using default estimate');
-        } else {
-          // Other estimation errors
-          setGasFeeError(friendlySwapError(err) || 'Unable to estimate gas');
-          return;
-        }
-      }
-      
-      // Fetch gas price
-      let gasPrice: bigint | null = null;
-      try {
-        const feeData = await provider.getFeeData();
-        gasPrice = feeData.gasPrice ?? feeData.maxFeePerGas;
-        
-        if (!gasPrice) {
-          setGasFeeError(friendlySwapError(new Error('Unable to retrieve gas price')));
-          return;
-        }
-      } catch (err) {
-        setGasFeeError(friendlySwapError(err) || 'Unable to retrieve gas price');
-        return;
-      }
 
-      // Calculate and format the gas fee
-      try {
-        const formattedFee = formatGasFeeUsdc(gasLimit, gasPrice);
-        setGasFeeUsdc(formattedFee);
-      } catch (err) {
-        setGasFeeError(friendlySwapError(err) || 'Unable to calculate gas fee');
-      }
+      const { gasLimit, gasPrice } = await estimateNetworkFee({
+        estimateGas: async () => {
+          try {
+            return await provider.estimateGas({
+              from: wallet.address || '0x',
+              to: plan.router,
+              data: calldata,
+            });
+          } catch (err) {
+            const error = err as any;
+            if (error?.code === 'CALL_EXCEPTION' && error?.message?.includes('missing revert data')) {
+              if (generation === gasGenerationRef.current) {
+                setGasFeeWarning('Gas estimation unavailable — using default estimate');
+              }
+              return DEFAULT_SWAP_GAS_LIMIT;
+            }
+            throw err;
+          }
+        },
+        getFeeData: () => provider.getFeeData(),
+      });
 
+      if (generation !== gasGenerationRef.current) return;
+      setGasFeeUsdc(formatGasFeeUsdc(gasLimit, gasPrice));
     } catch (err) {
+      if (generation !== gasGenerationRef.current) return;
       setGasFeeError(friendlySwapError(err) || 'Gas estimation failed');
     } finally {
-      setIsEstimatingGasFee(false);
+      if (generation === gasGenerationRef.current) {
+        setIsEstimatingGasFee(false);
+      }
     }
   };
 
@@ -416,17 +394,28 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     }
 
     try {
-      // Check if token approval is needed (ERC-20 tokens only)
-      const approvalPlan = buildTokenApprovalPlan(fromToken, wallet.address);
+      // Read allowance first so a swap does not send a redundant approval.
+      const approvalToken = new ethers.Contract(
+        getTokenAddress(fromToken),
+        ERC20_ALLOWANCE_ABI,
+        provider,
+      );
+      const currentAllowance = await approvalToken.allowance(
+        wallet.address,
+        UNISWAP_V3_ROUTER_ADDRESS,
+      ) as bigint;
+      const approvalPlan = buildTokenApprovalPlan(
+        fromToken,
+        wallet.address,
+        quote.inputAmount,
+        currentAllowance,
+      );
 
       if (approvalPlan) {
-        // Send approval transaction first — use ERC-20 approve ABI (not transfer)
-        const approveInterface = new ethers.Interface([
-          'function approve(address spender, uint256 value) external returns (bool)',
-        ]);
+        const approveInterface = new ethers.Interface(ERC20_ALLOWANCE_ABI);
         const approvalCalldata = approveInterface.encodeFunctionData('approve', [
           approvalPlan.spender,
-          approvalPlan.amount,
+          BigInt(approvalPlan.amount),
         ]);
 
         const approvalTx = await wallet.sendTransaction({
@@ -527,7 +516,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
               type="text"
               placeholder="Amount"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => updateAmount(e.target.value)}
               className="w-full bg-transparent text-3xl font-display font-medium text-[#F5F3FF] placeholder:text-[#71717A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
             />
             {/* Percentage options */}
@@ -545,7 +534,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                   <button
                     key={label}
                     type="button"
-                    onClick={() => setAmount(value)}
+                    onClick={() => updateAmount(value)}
                     disabled={balanceNum <= 0}
                     className="rounded-xl border border-white/[0.08] bg-[#16171C] px-2.5 py-1.5 text-[10px] font-medium text-[#E4E4E7] transition-all duration-200 hover:border-[#C2885B]/30 hover:bg-[#1A1B21] hover:text-[#F5F3FF] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.96]"
                   >
@@ -580,13 +569,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
               aria-haspopup="listbox"
               aria-expanded={openDropdown === 'from'}
             >
-              <img
-                src={ASSET_ICON_URLS[fromToken]}
-                alt=""
-                width={24}
-                height={24}
-                className="h-6 w-6 rounded-full"
-              />
+              <TokenIcon symbol={fromToken} size={24} className="h-6 w-6" />
               <span className="text-sm font-medium text-[#F5F3FF]">{fromToken}</span>
               <ChevronDown className="h-3 w-3 text-[#C2885B] opacity-70" />
             </button>
@@ -629,13 +612,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                           isSelected ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'
                         } ${!canSelect ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
-                        <img
-                          src={ASSET_ICON_URLS[option.key] ?? ASSET_ICON_URLS[option.symbol]}
-                          alt=""
-                          width={32}
-                          height={32}
-                          className="h-8 w-8 rounded-full"
-                        />
+                        <TokenIcon symbol={option.symbol} size={32} className="h-8 w-8" />
                         <div className="min-w-0 flex-1">
                           <span className={`block text-sm font-medium truncate ${isZero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>
                             {option.symbol}
@@ -708,13 +685,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
               aria-haspopup="listbox"
               aria-expanded={openDropdown === 'to'}
             >
-              <img
-                src={ASSET_ICON_URLS[toToken]}
-                alt=""
-                width={24}
-                height={24}
-                className="h-6 w-6 rounded-full"
-              />
+              <TokenIcon symbol={toToken} size={24} className="h-6 w-6" />
               <span className="text-sm font-medium text-[#F5F3FF]">{toToken}</span>
               <ChevronDown className="h-3 w-3 text-[#C2885B] opacity-70" />
             </button>
@@ -757,13 +728,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                           isSelected ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'
                         } ${!canSelect ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
-                        <img
-                          src={ASSET_ICON_URLS[option.key] ?? ASSET_ICON_URLS[option.symbol]}
-                          alt=""
-                          width={32}
-                          height={32}
-                          className="h-8 w-8 rounded-full"
-                        />
+                        <TokenIcon symbol={option.symbol} size={32} className="h-8 w-8" />
                         <div className="min-w-0 flex-1">
                           <span className={`block text-sm font-medium truncate ${isZero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>
                             {option.symbol}

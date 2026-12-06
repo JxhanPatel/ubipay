@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { CheckCircle2, Copy } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import AssetSelector from '../dashboard/AssetSelector';
-import logoForQrUrl from '../../assets/logo-for-qr.png';
+import logoForQrUrl from '../../assets/logo-for-qr.webp';
 import type { AssetOption } from '../../features/app/assets';
 
 type RequestModalProps = {

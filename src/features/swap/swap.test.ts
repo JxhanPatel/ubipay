@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { ethers } from 'ethers';
 import {
   UNISWAP_V2_ROUTER_ADDRESS,
   UNISWAP_V3_ROUTER_ADDRESS,
@@ -11,6 +12,7 @@ import {
   buildSwapTransactionPlan,
   isSupportedToken,
   getTokenAddress,
+  buildTokenApprovalPlan,
   DEFAULT_SLIPPAGE_TOLERANCE,
 } from './swap';
 
@@ -113,7 +115,31 @@ describe('buildSwapTransactionPlan', () => {
   });
 });
 
+describe('buildTokenApprovalPlan', () => {
+  it('returns null when the current allowance covers the exact input', () => {
+    const plan = buildTokenApprovalPlan('USDC', '0x1111111111111111111111111111111111111111', '100', ethers.MaxUint256);
+    expect(plan).toBeNull();
+  });
+
+  it('approves the exact input amount when allowance is insufficient', () => {
+    const plan = buildTokenApprovalPlan('USDC', '0x1111111111111111111111111111111111111111', '100', 0n);
+    expect(plan).not.toBeNull();
+    expect(BigInt(plan!.amount)).toBe(ethers.parseUnits('100', 6));
+  });
+});
+
 describe('getSwapQuote - slippage and guard', () => {
+  it('does not turn a router/RPC failure into an executable dummy quote', async () => {
+    const provider = {
+      getBlock: async () => ({ timestamp: 1_700_000_000 }),
+      call: async () => {
+        throw new Error('RPC unavailable');
+      },
+    } as unknown as ethers.Provider;
+
+    await expect(getSwapQuote('USDC', 'EURC', '100', { provider })).rejects.toThrow();
+  });
+
   it('returns non-negative outputAmount for normal input', async () => {
     // This test verifies the fix for negative output bug
     // We mock the provider to avoid network calls

@@ -1,9 +1,9 @@
 import usdcSvg from '../../assets/usdc.svg';
 import eurcSvg from '../../assets/eurc.svg';
 import cirbtcSvg from '../../assets/cirbtc.svg';
-import qdayLogo from '../../assets/qday.png';
-import arcLogo from '../../assets/arc.png';
-import usd8Logo from '../../assets/usd8.png';
+import qdayLogo from '../../assets/qday.webp';
+import arcLogo from '../../assets/arc.webp';
+import usd8Logo from '../../assets/usd8.webp';
 
 export const CHAIN_LOGO: Record<string, string> = {
   'arc-testnet': arcLogo,

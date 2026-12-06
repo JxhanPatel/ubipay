@@ -1,5 +1,7 @@
 # ADR-004: LocalStorage v2 Versioning & Minimization
 
+> **Current-tree note (2026-12-05):** `src/utils/localStorageCache.ts` and the versioned `userConfig:v2`/`prefs:v2` keys described below do not exist in this tree. Account, contact, and active-chain keys remain unversioned. A real storage migration must be scheduled separately; do not treat this ADR as implemented.
+
 ## Status
 ✅ Completed (2026-12-02)
 

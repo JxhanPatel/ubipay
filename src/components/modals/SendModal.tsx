@@ -1,22 +1,13 @@
 import { memo, useState } from 'react';
 import { CheckCircle2, ExternalLink, LoaderCircle, Users } from 'lucide-react';
 import AssetSelector from '../dashboard/AssetSelector';
-import { formatDisplayBalance, getAssetDecimals, getAssetUsdValue } from '../../features/balance/balance';
+import { formatAmountForInput, formatDisplayBalance, getAssetDecimals, getAssetUsdValue } from '../../features/balance/balance';
 import { buildFeeSummary } from '../../features/gas/gasEstimate';
 import { type Contact, formatContactLabel } from '../../features/contacts/contacts';
 import { getExplorerUrlForChain, looksLikeArcNameHandle } from '../../features/app/utils';
 import type { AssetOption } from '../../features/app/assets';
 
 const AMOUNT_PERCENTAGES = [25, 50, 75, 100] as const;
-
-const formatAmountForInput = (amount: number | string, decimals: number) => {
-  const numericValue = Number.parseFloat(String(amount));
-  if (!Number.isFinite(numericValue) || numericValue < 0) {
-    return '';
-  }
-  const maxDecimals = Number.isFinite(decimals) && decimals >= 0 ? decimals : 2;
-  return numericValue.toFixed(maxDecimals).replace(/0+$/, '').replace(/\.$/, '');
-};
 
 type SendModalProps = {
   activeChainKey: string;

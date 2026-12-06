@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ethers } from 'ethers';
-import { buildSendTransactionPlan, ERC20_TRANSFER_ABI } from '../../App';
+import { buildSendTransactionPlan } from '../app/optimisticSend';
+import { ERC20_TRANSFER_ABI } from '../app/utils';
 import { getTokenAddress } from '../../config/chains';
 
 const AEVUM_TESTNET_TUSD8_ADDRESS = '0xE5074CBbd046AFb491EB8692abD6cF7ECCC6dEE5';

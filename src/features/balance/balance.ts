@@ -47,8 +47,36 @@ export type TransactionHistoryItem = {
 
 export type SendableAssetEntry = AssetBalance;
 
-// Module-level cache for parsed token balances, keyed by JSON payload string.
-const tokenBalancesCache = new Map<string, TokenBalance[]>();
+const numberFormatCache = new Map<number, Intl.NumberFormat>();
+const timestampFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const amountPatternCache = new Map<number, RegExp>();
+
+const getNumberFormat = (fractionDigits: number): Intl.NumberFormat => {
+  const cached = numberFormatCache.get(fractionDigits);
+  if (cached) return cached;
+  const formatter = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: fractionDigits,
+  });
+  numberFormatCache.set(fractionDigits, formatter);
+  return formatter;
+};
+
+/** Matches the exact decimal syntax accepted by the existing send form. */
+export const hasValidDecimalPrecision = (value: string, decimals: number): boolean => {
+  if (!Number.isInteger(decimals) || decimals < 0) return false;
+  let pattern = amountPatternCache.get(decimals);
+  if (!pattern) {
+    pattern = new RegExp(`^\\d+(\\.\\d{0,${decimals}})?$`);
+    amountPatternCache.set(decimals, pattern);
+  }
+  return pattern.test(value);
+};
 
 const isObjectRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -69,13 +97,6 @@ const toBigInt = (value: unknown) => {
   }
 
   return BigInt(rawValue);
-};
-
-export const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
-  pending: { label: 'Pending', className: 'text-[#71717A]' },
-  ok: { label: 'OK', className: 'text-emerald-500' },
-  error: { label: 'Failed', className: 'text-red-400' },
-  confirming: { label: 'Confirming', className: 'text-[#71717A]' },
 };
 
 /** Explorer payloads carry addresses either as plain strings or as objects
@@ -313,13 +334,15 @@ export const getTransactionDisplayMeta = (transaction: Record<string, unknown>, 
   const normalizedAmount = Number(formatTokenBalance(rawValue, Number.isFinite(transferDecimals) ? transferDecimals : getAssetDecimals(transferSymbol)));
 
   // Temporary debug assertion: flag suspicious zero-amount swaps for debugging
-  if (normalizedAmount === 0 && rawValue > 0n) {
-    console.warn('[arcpay:swap-debug] suspicious zero-amount swap', { symbol: transferSymbol, rawValue: String(rawValue) });
+  if (import.meta.env.DEV && normalizedAmount === 0 && rawValue > 0n) {
+    console.warn('[arcpay:swap-debug] suspicious zero-amount swap', {
+      symbol: transferSymbol,
+      rawValue: String(rawValue),
+    });
   }
 
-  if (Number.isFinite(normalizedAmount) && Math.abs(normalizedAmount) > 1_000_000) {
+  if (import.meta.env.DEV && Number.isFinite(normalizedAmount) && Math.abs(normalizedAmount) > 1_000_000) {
     console.warn('[arcpay:tx-display-meta] suspicious amount detected', {
-      transaction,
       symbol: transferSymbol,
       decimals: Number.isFinite(transferDecimals) ? transferDecimals : getAssetDecimals(transferSymbol),
       rawValue: transferValue,
@@ -371,10 +394,7 @@ export const formatDisplayBalance = (balance: string | number) => {
     }
   }
 
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: fractionDigits,
-  }).format(numericValue);
+  return getNumberFormat(fractionDigits).format(numericValue);
 };
 
 export const formatAmountForInput = (amount: number | string, decimals: number) => {
@@ -404,12 +424,7 @@ export const formatTimestamp = (timestamp: number) => {
     return `${Math.floor(diffSeconds / 3600)}h ago`;
   }
 
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(timestamp);
+  return timestampFormatter.format(timestamp);
 };
 
 export const buildRequestLink = (id: string, amount: string, note = '') => {

@@ -1,6 +1,6 @@
 import { Copy, CheckCircle2, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import logoForQrUrl from '../../assets/logo-for-qr.png';
+import logoForQrUrl from '../../assets/logo-for-qr.webp';
 
 type ReceiveModalProps = {
   address: string;

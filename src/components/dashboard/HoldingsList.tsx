@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { formatDisplayBalance, getAssetUsdValue } from '../../features/balance/balance';
-import { ASSET_ICON_URLS, type AssetOption } from '../../features/app/assets';
+import type { AssetOption } from '../../features/app/assets';
+import { TokenIcon } from '../ui/TokenIcon';
 
 type HoldingsListProps = {
   visibleAssets: AssetOption[];
@@ -29,24 +30,7 @@ export const HoldingsList = memo(function HoldingsList({
                 className="group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-fast hover:bg-[#131217] hover:rounded-lg -mx-2 px-2 rounded-lg"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={
-                      ASSET_ICON_URLS[asset.symbol] ??
-                      `https://cryptologos.cc/logos/${asset.symbol.toLowerCase()}-${asset.symbol.toLowerCase()}-logo.png`
-                    }
-                    alt={`${asset.symbol} icon`}
-                    width={36}
-                    height={36}
-                    className="h-9 w-9 shrink-0 rounded-full"
-                    onError={(event) => {
-                      event.currentTarget.style.display = 'none';
-                      const fallback = document.createElement('div');
-                      fallback.className =
-                        'flex h-9 w-9 items-center justify-center rounded-full border border-[#C2885B]/20 bg-[#C2885B]/[0.06] text-[11px] font-semibold text-[#C2885B]';
-                      fallback.textContent = asset.symbol.slice(0, 2).toUpperCase();
-                      event.currentTarget.parentElement?.appendChild(fallback);
-                    }}
-                  />
+                  <TokenIcon symbol={asset.symbol} size={36} className="h-9 w-9" />
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-semibold text-[#F5F3FF]">{asset.symbol}</p>
                     <p className="tabular-nums text-small text-[#71717A]">{asset.balance} available</p>

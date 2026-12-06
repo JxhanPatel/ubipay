@@ -1,46 +1,23 @@
 import '@testing-library/jest-dom';
+import { Buffer } from 'node:buffer';
 
-console.log('VITEST SETUP LOADED');
-console.log('typeof document:', typeof document);
-console.log('typeof window:', typeof window);
+// Vitest's jsdom realm exposes a different Uint8Array constructor. ethers v6
+// rejects Node Buffer/Uint8Array values when the globals come from different
+// realms, so restore the native constructor before test modules import ethers.
+const NativeUint8Array = Object.getPrototypeOf(Buffer.prototype).constructor;
+Object.defineProperty(globalThis, 'Uint8Array', {
+  value: NativeUint8Array,
+  configurable: true,
+  writable: true,
+});
 
-// Set up jsdom document before tests run
-if (typeof document === 'undefined') {
-  const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
-    url: 'http://localhost/',
-    pretendToBeVisual: true,
-  });
-  const w = dom.window as unknown as Record<string, unknown>;
-  // @ts-ignore
-  global.window = dom.window;
-  // @ts-ignore
-  global.document = dom.window.document;
-  // @ts-ignore
-  global.navigator = dom.window.navigator;
-  // @ts-ignore
-  global.HTMLElement = dom.window.HTMLElement;
-  // @ts-ignore
-  global.HTMLDivElement = dom.window.HTMLDivElement;
-  // @ts-ignore
-  global.HTMLButtonElement = dom.window.HTMLButtonElement;
-  // @ts-ignore
-  global.HTMLInputElement = dom.window.HTMLInputElement;
-  // @ts-ignore
-  global.HTMLSelectElement = dom.window.HTMLSelectElement;
-  // @ts-ignore
-  global.HTMLTextAreaElement = dom.window.HTMLTextAreaElement;
-  // @ts-ignore
-  global.Event = dom.window.Event;
-  // @ts-ignore
-  global.MouseEvent = dom.window.MouseEvent;
-  // @ts-ignore
-  global.KeyboardEvent = dom.window.KeyboardEvent;
-  // @ts-ignore
-  global.requestAnimationFrame = (cb: any) => setTimeout(cb, 16);
-  // @ts-ignore
-  global.cancelAnimationFrame = (id: any) => clearTimeout(id);
+if (typeof globalThis.requestAnimationFrame !== 'function') {
+  globalThis.requestAnimationFrame = (callback: FrameRequestCallback): number =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
 }
 
-console.log('AFTER SETUP, typeof document:', typeof document);
-console.log('document.body:', typeof document !== 'undefined' ? document.body : 'N/A');
+if (typeof globalThis.cancelAnimationFrame !== 'function') {
+  globalThis.cancelAnimationFrame = (handle: number): void => {
+    clearTimeout(handle);
+  };
+}

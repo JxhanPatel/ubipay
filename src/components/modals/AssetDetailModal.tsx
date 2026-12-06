@@ -1,9 +1,10 @@
 import { memo } from 'react';
 import { ArrowDownLeft, ArrowUpRight, RefreshCcw, Send, Upload, X } from 'lucide-react';
 import { formatDisplayBalance } from '../../features/balance/balance';
-import { ASSET_ICON_URLS, type AssetOption } from '../../features/app/assets';
+import { type AssetOption } from '../../features/app/assets';
 import type { TransactionHistoryItem } from '../../features/app/transactionHistory';
 import { STATUS_DISPLAY, truncateAddress } from '../../features/app/utils';
+import { TokenIcon } from '../ui/TokenIcon';
 
 type AssetDetailModalProps = {
   selectedAssetKey: string;
@@ -33,30 +34,13 @@ export const AssetDetailModal = memo(function AssetDetailModal({
     decimals: 6,
   };
   const assetTransactions = transactions.filter((tx) => tx.tokenSymbol === detailAsset.symbol);
-  const iconUrl =
-    ASSET_ICON_URLS[detailAsset.symbol] ??
-    `https://cryptologos.cc/logos/${detailAsset.symbol.toLowerCase()}-${detailAsset.symbol.toLowerCase()}-logo.png`;
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D] px-4">
       <div className="w-full max-w-md rounded-xl surface-with-border p-6 flex flex-col h-full">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <img
-              src={iconUrl}
-              alt={`${detailAsset.symbol} icon`}
-              width={32}
-              height={32}
-              className="h-8 w-8 rounded-full"
-              onError={(event) => {
-                event.currentTarget.style.display = 'none';
-                const f = document.createElement('div');
-                f.className =
-                  'flex h-8 w-8 items-center justify-center rounded-full border border-[#C2885B]/20 bg-[#C2885B]/[0.06] text-[11px] font-semibold text-[#C2885B]';
-                f.textContent = detailAsset.symbol.slice(0, 2).toUpperCase();
-                event.currentTarget.parentElement?.appendChild(f);
-              }}
-            />
+            <TokenIcon symbol={detailAsset.symbol} size={32} className="h-8 w-8" />
             <div>
               <h3 className="text-xl font-semibold text-[#F5F3FF]">{detailAsset.symbol}</h3>
               <p className="text-small text-[#71717A]">Available · {detailAsset.balance}</p>

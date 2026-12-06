@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 
 type PasscodePadProps = {
@@ -9,29 +9,30 @@ type PasscodePadProps = {
 
 export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) => {
   const [pin, setPin] = useState('');
+  const pinRef = useRef('');
   const title = mode === 'unlock' ? 'Enter PIN' : mode === 'create' ? 'Create PIN' : 'Confirm PIN';
   const submitLabel = mode === 'unlock' ? 'Unlock' : 'Continue';
 
-  // Automatically clear the PIN entry when a wrong passcode is reported
+  // Clear the entry when the flow changes step or reports a bad PIN.
   useEffect(() => {
-    if (error) {
-      setPin('');
-    }
-  }, [error]);
+    pinRef.current = '';
+    setPin('');
+  }, [mode, error]);
 
   const handleDigit = (digit: string) => {
-    setPin((current) => {
-      if (current.length >= 4) return current;
-      const nextPin = current + digit;
-      if (nextPin.length === 4) {
-        onComplete(nextPin);
-      }
-      return nextPin;
-    });
+    if (pinRef.current.length >= 4) return;
+    const nextPin = pinRef.current + digit;
+    pinRef.current = nextPin;
+    setPin(nextPin);
+    if (nextPin.length === 4) {
+      onComplete(nextPin);
+    }
   };
 
   const handleBackspace = () => {
-    setPin((current) => current.slice(0, -1));
+    const nextPin = pinRef.current.slice(0, -1);
+    pinRef.current = nextPin;
+    setPin(nextPin);
   };
 
   return (
@@ -55,7 +56,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           onKeyDown={(e) => {
             if (/^[0-9]$/.test(e.key)) handleDigit(e.key);
             else if (e.key === 'Backspace') handleBackspace();
-            else if (e.key === 'Enter' && pin.length === 4) onComplete(pin);
+            else if (e.key === 'Enter' && pinRef.current.length === 4) onComplete(pinRef.current);
           }}
         >
           {Array.from({ length: 4 }).map((_, index) => {

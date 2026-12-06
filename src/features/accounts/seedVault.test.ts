@@ -4,6 +4,7 @@ import {
   ADD_ACCOUNT_UNAVAILABLE_MESSAGES,
   addDerivedAccount,
   clearSessionSeed,
+  decryptSessionSeedFromVault,
   deriveAccountAtIndex,
   getAddAccountUnavailableReason,
   getKeystoreForAccount,
@@ -118,6 +119,24 @@ describe('session seed lifecycle (in-memory only)', () => {
       configurable: true,
     });
     clearSessionSeed();
+  });
+
+  it('decrypts a staged seed without committing it to the session', async () => {
+    await persistSeedVault(TEST_MNEMONIC, TEST_PIN);
+
+    const staged = await decryptSessionSeedFromVault(TEST_PIN);
+    expect(staged).toBe(TEST_MNEMONIC);
+    expect(getSessionSeed()).toBeNull();
+
+    const committed = await loadSessionSeedFromVault(TEST_PIN);
+    expect(committed).toBe(TEST_MNEMONIC);
+    expect(getSessionSeed()).toBe(TEST_MNEMONIC);
+  });
+
+  it('returns null for a wrong PIN without throwing', async () => {
+    await persistSeedVault(TEST_MNEMONIC, TEST_PIN);
+    await expect(decryptSessionSeedFromVault(WRONG_PIN)).resolves.toBeNull();
+    expect(getSessionSeed()).toBeNull();
   });
 
   it('restores the seed into memory on unlock when a seed vault exists', async () => {

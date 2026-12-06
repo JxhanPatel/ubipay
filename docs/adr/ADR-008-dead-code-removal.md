@@ -1,5 +1,7 @@
 # ADR-008: Dead Code Removal & Unused Exports Cleanup
 
+> **Current-tree note (2026-12-05):** The unreachable dashboard/shell/aevum modules and the duplicate `STATUS_DISPLAY` definition in `balance.ts` have been removed. Test imports no longer depend on `App` re-exports. Continue using the import-graph/dead-code check before deleting further modules.
+
 ## Status
 ✅ Completed
 

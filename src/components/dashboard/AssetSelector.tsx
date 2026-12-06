@@ -1,15 +1,7 @@
 import { memo, useState, useEffect, useRef } from 'react';
 import { ChevronRight, CheckCircle2 } from 'lucide-react';
 import { formatDisplayBalance } from '../../features/balance/balance';
-
-const ASSET_ICON_URLS: Record<string, string> = {
-  USDC: 'https://cryptologos.cc/logos/usdc-usdc-logo.png',
-  EURC: 'https://cryptologos.cc/logos/eurc-eurc-logo.png',
-  cirBTC: 'https://cryptologos.cc/logos/cirbtc-cirbtc-logo.png',
-  CIRBTC: 'https://cryptologos.cc/logos/cirbtc-cirbtc-logo.png',
-  tQDAY: 'https://cryptologos.cc/logos/qday-qday-logo.png',
-  tUSD8: 'https://cryptologos.cc/logos/usd8-usd8-logo.png',
-};
+import { TokenIcon } from '../ui/TokenIcon';
 
 type AssetOption = {
   key: string;
@@ -85,9 +77,6 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
     }
   };
 
-  const iconUrl = (symbol: string) =>
-    ASSET_ICON_URLS[symbol] ?? `https://cryptologos.cc/logos/${symbol.toLowerCase()}-${symbol.toLowerCase()}-logo.png`;
-
   const isZero = (asset: AssetOption) => {
     const n = Number(asset.balance);
     return !Number.isFinite(n) || n <= 0;
@@ -115,14 +104,7 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
       >
         {selected ? (
           <>
-            <img
-              src={iconUrl(selected.symbol)}
-              alt=""
-              width={32}
-              height={32}
-              className="h-8 w-8 shrink-0 rounded-full"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-            />
+            <TokenIcon symbol={selected.symbol} size={32} className="h-8 w-8" />
             <div className="min-w-0 flex-1 text-left">
               <span className="block text-sm font-medium text-[#F5F3FF] truncate">{selected.symbol}</span>
               <span className={`block text-[11px] font-variant-numeric-tabular ${isZero(selected) ? 'text-[#555]' : 'text-[#71717A]'}`}>
@@ -158,14 +140,7 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
                 onKeyDown={handleOptionKeyDown(asset.key)}
                 className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-fast ${active ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'} ${zero ? 'opacity-60' : ''} focus-visible:outline-none`}
               >
-                <img
-                  src={iconUrl(asset.symbol)}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="h-8 w-8 shrink-0 rounded-full"
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                />
+                <TokenIcon symbol={asset.symbol} size={32} className="h-8 w-8" />
                 <div className="min-w-0 flex-1">
                   <span className={`block text-sm font-medium truncate ${zero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>{asset.symbol}</span>
                   <span className={`block text-[11px] font-variant-numeric-tabular ${zero ? 'text-[#555]' : 'text-[#71717A]'}`}>

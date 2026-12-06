@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Wallet } from 'lucide-react';
-import arcLogo from '../../assets/arc.png';
-import qdayLogo from '../../assets/qday.png';
+import arcLogo from '../../assets/arc.webp';
+import qdayLogo from '../../assets/qday.webp';
 import { getChainConfig, getAllChains } from '../../config/chains';
 
 /**

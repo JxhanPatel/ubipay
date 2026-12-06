@@ -122,31 +122,7 @@ export const toBigInt = (value: unknown) => {
   return BigInt(rawValue);
 };
 
-export const formatTimestamp = (timestamp: number) => {
-  if (!Number.isFinite(timestamp) || timestamp <= 0) {
-    return 'Just now';
-  }
-
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSeconds < 60) {
-    return 'Just now';
-  }
-
-  if (diffSeconds < 3600) {
-    return `${Math.floor(diffSeconds / 60)}m ago`;
-  }
-
-  if (diffSeconds < 86400) {
-    return `${Math.floor(diffSeconds / 3600)}h ago`;
-  }
-
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(timestamp);
-};
+export { formatTimestamp } from '../balance/balance';
 
 export const truncateAddress = (value: string) => {
   const normalized = String(value ?? '').trim();
@@ -205,10 +181,16 @@ export const isObjectRecord = (value: unknown): value is Record<string, unknown>
   return isPlainObject(value);
 };
 
-export const fetchTransactionDetail = async (hash: string, chainKey?: string) => {
+export const fetchTransactionDetail = async (
+  hash: string,
+  chainKey?: string,
+  options: { signal?: AbortSignal } = {},
+) => {
   const chainConfig = getChainConfig(chainKey ?? 'arc-testnet');
   const explorerApiUrl = chainConfig?.apiUrl ?? ARC_EXPLORER_API_URL;
-  const detailResponse = await fetch(`${explorerApiUrl}/transactions/${hash}`);
+  const detailResponse = await fetch(`${explorerApiUrl}/transactions/${hash}`, {
+    signal: options.signal,
+  });
   if (!detailResponse.ok) {
     return null;
   }

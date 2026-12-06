@@ -198,6 +198,7 @@ export async function getSwapQuote(
   options: {
     routerAddress?: string;
     slippageTolerance?: number;
+    provider?: ethers.Provider;
   } = {}
 ): Promise<SwapQuote> {
   // Parse and validate inputs.
@@ -207,62 +208,31 @@ export async function getSwapQuote(
     throw new Error('Swap amount must be a positive number.');
   }
 
-  // Resolve router address (defaults to Uniswap V2 Router on Arc Testnet).
   const routerAddress = options.routerAddress ?? UNISWAP_V2_ROUTER_ADDRESS;
-
-  // Build the path array for the router (from token -> to token).
   const path = [getTokenAddress(fromToken), getTokenAddress(toToken)];
+  const provider = options.provider ?? new ethers.JsonRpcProvider(ARC_RPC_URL);
+  const router = new ethers.Contract(routerAddress, UNISWAP_V2_ROUTER_ABI, provider);
+  const inputBaseUnits = ethers.parseUnits(trimmedAmount, getAssetDecimals(fromToken));
 
-  // Get current block timestamp (from provider) for the swap deadline.
-  // Wrapped in try/catch so an unreachable RPC doesn't surface a raw
-  // "Failed to fetch" to the user — we fall back to a deadline based on
-  // the current wall-clock time instead.
-  const provider = new ethers.JsonRpcProvider(ARC_RPC_URL);
-  let deadline: number;
-  try {
-    const currentBlock = await provider.getBlock('latest');
-    if (!currentBlock) {
-      throw new Error('Failed to fetch current block from RPC.');
-    }
-    deadline = currentBlock.timestamp + SWAP_DEADLINE_SECONDS;
-  } catch {
-    deadline = Math.floor(Date.now() / 1000) + SWAP_DEADLINE_SECONDS;
+  // Block time and the quote are independent reads. A failed block lookup only
+  // affects the deadline; a failed quote must not become an executable dummy.
+  const [currentBlock, amounts] = await Promise.all([
+    provider.getBlock('latest').catch(() => null),
+    router.getAmountsOut(inputBaseUnits, path) as Promise<bigint[]>,
+  ]);
+  const deadline = (currentBlock?.timestamp ?? Math.floor(Date.now() / 1000)) + SWAP_DEADLINE_SECONDS;
+  const outputAmountBn = amounts[1];
+  if (outputAmountBn === undefined) {
+    throw new Error('Swap router returned an invalid quote.');
   }
 
-  // Estimate the output using the router's getAmountsOut view function.
-  let outputAmountBn: bigint;
-  try {
-    const router = new ethers.Contract(routerAddress, UNISWAP_V2_ROUTER_ABI, provider);
-    const amounts = await router.getAmountsOut(
-      ethers.parseUnits(trimmedAmount, getAssetDecimals(fromToken)),
-      path
-    );
-    outputAmountBn = amounts[1]; // second element is the output amount
-  } catch (error) {
-    // Fallback: estimate using the app's static price oracle (getAssetUsdPrice)
-    // when the on-chain quote is unavailable (e.g. no liquidity pools in fixtures,
-    // or the RPC is unreachable).
-    outputAmountBn = await estimateQuoteFromPrices(
-      fromToken,
-      toToken,
-      trimmedAmount,
-      getAssetDecimals(fromToken)
-    );
-  }
-
-  // Apply slippage tolerance (default 1%).
   const slippageTolerance = options.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
   const slippageBps = BigInt(Math.round(slippageTolerance * 1e6));
   if (outputAmountBn <= 0n) {
     throw new Error('Unable to determine a positive swap output; check pool liquidity.');
   }
   const minOutputBn = outputAmountBn * (1000000n - slippageBps) / 1000000n;
-
-  // Build the quote object (output rounded to 2 decimal places).
   const outputAmount = ethers.formatUnits(minOutputBn, getAssetDecimals(toToken));
-
-  // Compute rate (output per input).
-  const inputBaseUnits = ethers.parseUnits(trimmedAmount, getAssetDecimals(fromToken));
   const rate = (Number(outputAmount) / value).toString();
 
   return {
@@ -272,33 +242,6 @@ export async function getSwapQuote(
     rate,
     deadline,
   };
-}
-
-/**
- * Estimates a quote from the app's static price oracle when the on-chain
- * quote is unavailable. This is used during testing/development where no live
- * liquidity pools exist on Arc Testnet fixtures.
- *
- * @param fromToken - Token being swapped from.
- * @param toToken   - Token being swapped to.
- * @param amount    - Amount in human-readable form.
- * @param decimals  - Decimals of the from-token.
- * @returns Estimated output in bigint (base units of the to-token).
- */
-async function estimateQuoteFromPrices(
-  fromToken: string,
-  toToken: string,
-  amount: string,
-  fromDecimals: number
-): Promise<bigint> {
-  // This is a placeholder implementation. In a real app, you would fetch prices
-  // from an oracle (e.g. Chainlink) or pool data.
-  // For now, return a dummy value so the component can still be tested.
-  const inputBaseUnits = ethers.parseUnits(amount, fromDecimals);
-  // Dummy conversion: assume 1:1 ratio, then apply 1% slippage.
-  // Ensure the rate is always positive using pure BigInt arithmetic.
-  const rate = inputBaseUnits * 99n / 100n;
-  return rate;
 }
 
 // ---------------------------------------------------------------------------
@@ -338,16 +281,25 @@ export function buildSwapTransactionPlan(
  */
 export function buildTokenApprovalPlan(
   tokenSymbol: string,
-  userAddress: string
+  userAddress: string,
+  amount?: string,
+  currentAllowance?: bigint,
 ): ApprovalPlan | null {
   const tokenAddress = getTokenAddress(tokenSymbol);
+  const exactAmount = amount
+    ? ethers.parseUnits(amount, getAssetDecimals(tokenSymbol))
+    : null;
+
+  if (exactAmount !== null && currentAllowance !== undefined && currentAllowance >= exactAmount) {
+    return null;
+  }
 
   return {
     kind: 'approval' as const,
     tokenAddress,
     abi: ERC20_TRANSFER_ABI,
     spender: UNISWAP_V3_ROUTER_ADDRESS,
-    amount: MAX_UINT256, // Approve the exact input amount instead of MAX_UINT256 to limit exposure.
+    amount: exactAmount?.toString() ?? MAX_UINT256,
     userAddress,
   };
 }
@@ -375,4 +327,9 @@ export const MAX_UINT256 =
 /** ERC-20 Transfer ABI (re-exported for convenience). */
 export const ERC20_TRANSFER_ABI = [
   'function transfer(address to, uint256 amount) external returns (bool)',
+] as const;
+
+export const ERC20_ALLOWANCE_ABI = [
+  'function allowance(address owner, address spender) external view returns (uint256)',
+  'function approve(address spender, uint256 amount) external returns (bool)',
 ] as const;

@@ -1,0 +1,60 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ArcWallet } from '../app/utils';
+import { SendFlow, type SendExecutionPayload } from './SendFlow';
+
+const FALLBACK_ARC_ADDRESS = '0x742d35Cc6634C0532925a3b844Bc454e4438f44e';
+
+const makeWallet = () => ({
+  address: '0x1111111111111111111111111111111111111111',
+  sendTransaction: vi.fn(),
+}) as unknown as ArcWallet;
+
+describe('SendFlow', () => {
+  it('uses the resolved ArcName address for gas estimation and send execution', async () => {
+    const provider = {
+      estimateGas: vi.fn().mockResolvedValue(21_000n),
+      getFeeData: vi.fn().mockResolvedValue({ gasPrice: 1_000_000_000n }),
+    };
+    const onExecuteSend = vi.fn<(payload: SendExecutionPayload) => void>();
+
+    render(
+      <SendFlow
+        wallet={makeWallet()}
+        provider={provider as never}
+        activeChainKey="arc-testnet"
+        nativeSymbol="USDC"
+        sendAssets={[{ key: 'native-usdc', symbol: 'USDC', balance: '10', decimals: 18 }]}
+        contacts={[]}
+        txState="idle"
+        txHash={null}
+        txConfirmationTimedOut={false}
+        txErrorDetail={null}
+        error={null}
+        onClose={vi.fn()}
+        onExecuteSend={onExecuteSend}
+        onContactsChange={vi.fn()}
+        onRefreshHistory={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('0x... or name.arc'), {
+      target: { value: 'jxhan.arc' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('0.10'), {
+      target: { value: '1' },
+    });
+    fireEvent.click(screen.getByText('Confirm payment'));
+
+    await waitFor(() => expect(provider.estimateGas).toHaveBeenCalled());
+    expect(provider.estimateGas).toHaveBeenCalledWith(expect.objectContaining({
+      to: FALLBACK_ARC_ADDRESS,
+    }));
+
+    fireEvent.click(await screen.findByText('Send Now'));
+    expect(onExecuteSend).toHaveBeenCalledWith(expect.objectContaining({
+      resolvedRecipient: FALLBACK_ARC_ADDRESS,
+      amount: '1',
+    }));
+  });
+});

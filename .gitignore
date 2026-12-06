@@ -55,7 +55,7 @@ litellm.log
 *.tsbuildinfo
 
 # Package managers
-package-lock.json
+# package-lock.json is the canonical lockfile and must be committed.
 yarn.lock
 pnpm-lock.yaml
 bun.lock

@@ -1,5 +1,7 @@
 # ADR-003: Merge Balance + Gas Pipeline into One Deep Module
 
+> **Current-tree note (2026-12-05):** This ADR describes an earlier refactor that is not present in the current source. `formatGasFeeUsdc` and `buildFeeSummary` still live in `src/features/gas/gasEstimate.ts`. Treat the checklist below as historical and verify before relying on it.
+
 ## Status
 ✅ Completed
 

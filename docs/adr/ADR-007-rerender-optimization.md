@@ -1,5 +1,7 @@
 # ADR-007: Re-render Optimization & Remaining App.tsx Work
 
+> **Current-tree note (2026-12-05):** The old `App.tsx` has been split into a lightweight `src/App.tsx` shell and lazy `src/WalletRuntime.tsx`. The old balance-to-asset mirror effect has been removed, and the unused token-balance cache declaration has been deleted. Send/request form state now lives in `SendFlow`/`RequestFlow`; the remaining App state is no longer a 71-hook monolith.
+
 ## Status
 ✅ Completed (Phase 1-5 done) — Remaining work tracked separately
 

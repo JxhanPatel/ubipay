@@ -1,5 +1,7 @@
 # ADR-005: Lazy Loading Strategy — NetworkSwitcher & Swap
 
+> **Current-tree note (2026-12-05):** The app shell now lazy-loads the whole wallet runtime. Within that runtime, `NetworkSwitcher` is statically imported because it is always rendered on the dashboard; calling it "deferred until opened" would be inaccurate. Swap and the scanner remain feature-triggered lazy chunks.
+
 ## Status
 ✅ Completed
 

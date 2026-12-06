@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { ethers } from 'ethers';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Swap } from '../../components/Swap';
 import { getSwapQuote } from '../../features/swap/swap';
@@ -19,7 +20,13 @@ vi.mock('../../features/swap/swap', async (importOriginal) => {
 });
 
 describe('Swap Component', () => {
-  const mockProvider = { getBlock: vi.fn().mockResolvedValue({ timestamp: 1715000000 }) };
+  const encodedZeroAllowance = ethers.AbiCoder.defaultAbiCoder().encode(['uint256'], [0n]);
+  const mockProvider = {
+    getBlock: vi.fn().mockResolvedValue({ timestamp: 1715000000 }),
+    call: vi.fn().mockResolvedValue(encodedZeroAllowance),
+    estimateGas: vi.fn().mockResolvedValue(250_000n),
+    getFeeData: vi.fn().mockResolvedValue({ gasPrice: 1_000_000_000n }),
+  };
   const mockWallet = {
     address: '0x1234567890abcdef1234567890abcdef12345678',
     sendTransaction: vi.fn().mockResolvedValue({ wait: vi.fn().mockResolvedValue({}) }),
@@ -287,6 +294,55 @@ describe('Swap Component', () => {
     expect(secondCall.data).toBeDefined();
     expect(secondCall.data).not.toBe('0x');
     expect(secondCall.data).not.toBe('');
+  });
+
+  it('skips approval when the existing allowance is sufficient', async () => {
+    const onSwapSuccess = vi.fn();
+    const encodedMaxAllowance = ethers.AbiCoder.defaultAbiCoder().encode(
+      ['uint256'],
+      [ethers.MaxUint256],
+    );
+    mockProvider.call.mockResolvedValueOnce(encodedMaxAllowance);
+
+    render(
+      <Swap
+        provider={mockProvider}
+        wallet={mockWallet}
+        assetBalances={mockAssetBalances}
+        tokenAssets={mockTokenAssets}
+        onSwapSuccess={onSwapSuccess}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get Quote'));
+    await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Swap'));
+    await waitFor(() => expect(screen.getByText('Done')).toBeInTheDocument());
+
+    expect(mockWallet.sendTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not run gas estimation for each amount edit after a quote', async () => {
+    render(
+      <Swap
+        provider={mockProvider}
+        wallet={mockWallet}
+        assetBalances={mockAssetBalances}
+        tokenAssets={mockTokenAssets}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get Quote'));
+    await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
+    await waitFor(() => expect(mockProvider.estimateGas).toHaveBeenCalled());
+
+    const callsAfterQuote = mockProvider.estimateGas.mock.calls.length;
+    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '101' } });
+
+    expect(mockProvider.estimateGas).toHaveBeenCalledTimes(callsAfterQuote);
+    expect(screen.queryByText('Exchange Rate')).not.toBeInTheDocument();
   });
 
   it('displays swap execution button after obtaining a quote', async () => {

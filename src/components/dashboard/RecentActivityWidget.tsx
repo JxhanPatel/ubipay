@@ -1,9 +1,9 @@
 import { memo } from 'react';
 import { ArrowDownLeft, ArrowUpDown, ArrowUpRight } from 'lucide-react';
 import { formatDisplayBalance } from '../../features/balance/balance';
-import { ASSET_ICON_URLS } from '../../features/app/assets';
 import type { TransactionHistoryItem } from '../../features/app/transactionHistory';
 import { truncateAddress } from '../../features/app/utils';
+import { TokenIcon } from '../ui/TokenIcon';
 
 type RecentActivityWidgetProps = {
   transactions: TransactionHistoryItem[];
@@ -66,34 +66,18 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
                     <>
                       <p className="text-sm text-[#F5F3FF] truncate">Swap</p>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <img
-                          src={
-                            ASSET_ICON_URLS[transaction.inputSymbol ?? ''] ??
-                            `https://cryptologos.cc/logos/${(transaction.inputSymbol ?? '').toLowerCase()}-${(transaction.inputSymbol ?? '').toLowerCase()}-logo.png`
-                          }
-                          alt=""
-                          width={14}
-                          height={14}
-                          className="h-3.5 w-3.5 rounded-full"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
+                        <TokenIcon
+                          symbol={transaction.inputSymbol ?? ''}
+                          size={14}
+                          className="h-3.5 w-3.5 text-[8px]"
                         />
                         <span className="text-xs text-[#A1A1AA] truncate">
                           {transaction.inputSymbol} → {transaction.outputSymbol}
                         </span>
-                        <img
-                          src={
-                            ASSET_ICON_URLS[transaction.outputSymbol ?? ''] ??
-                            `https://cryptologos.cc/logos/${(transaction.outputSymbol ?? '').toLowerCase()}-${(transaction.outputSymbol ?? '').toLowerCase()}-logo.png`
-                          }
-                          alt=""
-                          width={14}
-                          height={14}
-                          className="h-3.5 w-3.5 rounded-full"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
+                        <TokenIcon
+                          symbol={transaction.outputSymbol ?? ''}
+                          size={14}
+                          className="h-3.5 w-3.5 text-[8px]"
                         />
                       </div>
                     </>

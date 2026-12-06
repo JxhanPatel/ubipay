@@ -88,10 +88,13 @@ export const persistSeedVault = async (mnemonic: string, pin: string): Promise<v
  * mnemonic in memory for the unlocked session. Returns the mnemonic, or null
  * when no seed vault exists (e.g. raw-private-key imports) or decryption fails.
  */
-export const loadSessionSeedFromVault = async (pin: string): Promise<string | null> => {
-  // Any previously held seed belongs to a prior locked session.
-  clearSessionSeed();
-
+/**
+ * Decrypts the seed vault without changing session state. Callers that need
+ * all-or-nothing unlock semantics can run this in parallel with private-key
+ * decryption, then commit the returned mnemonic only after the wallet unlock
+ * has succeeded.
+ */
+export const decryptSessionSeedFromVault = async (pin: string): Promise<string | null> => {
   const raw = getSeedVaultFromStorage();
   if (!raw) {
     return null;
@@ -104,15 +107,20 @@ export const loadSessionSeedFromVault = async (pin: string): Promise<string | nu
 
   try {
     const mnemonic = await decryptPrivateKey(payload, pin);
-    if (!mnemonic) {
-      return null;
-    }
-    sessionSeedMnemonic = mnemonic;
-    return mnemonic;
+    return mnemonic || null;
   } catch {
-    // Wrong PIN or corrupted payload — treat as "no derivable seed this session".
     return null;
   }
+};
+
+export const loadSessionSeedFromVault = async (pin: string): Promise<string | null> => {
+  // Any previously held seed belongs to a prior locked session.
+  clearSessionSeed();
+  const mnemonic = await decryptSessionSeedFromVault(pin);
+  if (mnemonic) {
+    sessionSeedMnemonic = mnemonic;
+  }
+  return mnemonic;
 };
 
 // --- Add Account ------------------------------------------------------------
