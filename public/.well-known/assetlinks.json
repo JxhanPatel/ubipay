@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.ubipay.twa",
+    "sha256_cert_fingerprints": ["2E:14:AA:C3:57:AB:2C:1C:40:29:7C:D3:EB:8A:5F:CE:3E:0C:17:8E:E3:7B:70:7D:F0:03:1E:54:23:B9:64:C3"]
+  }
+}]
