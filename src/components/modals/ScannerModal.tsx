@@ -18,7 +18,7 @@ export const ScannerModal = memo(function ScannerModal({ onDecode, onClose }: Sc
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-xl font-semibold text-[#F5F3FF]">Scan QR</h3>
-            <p className="text-xs text-[#71717A]">Point your camera at an ArcPay deep link.</p>
+            <p className="text-xs text-[#71717A]">Point your camera at a UbiPay deep link QR.</p>
           </div>
           <button onClick={onClose} className="text-sm text-[#71717A]">Close</button>
         </div>

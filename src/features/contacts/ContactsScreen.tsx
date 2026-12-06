@@ -145,7 +145,7 @@ export const ContactsScreen = memo(function ContactsScreen({
           </div>
         ) : isComposing ? (
           <div className="contact-sheet-enter flex flex-col gap-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center">
               <button
                 type="button"
                 onClick={() => setIsComposing(false)}
@@ -154,9 +154,7 @@ export const ContactsScreen = memo(function ContactsScreen({
                 <ArrowLeft className="h-4 w-4" />
                 Contacts
               </button>
-              <h1 className="text-[20px] font-medium leading-tight text-[color:var(--contact-ink)]">
-                New contact
-              </h1>
+              <h1 className="sr-only">New contact</h1>
             </div>
 
             <div className="flex items-center gap-3 rounded-[16px] bg-[color:var(--contact-surface)] p-4">

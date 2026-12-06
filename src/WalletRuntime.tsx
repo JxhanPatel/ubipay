@@ -112,7 +112,7 @@ const SetupScreen = lazy(() => import('./components/modals/SetupScreen'));
 const MnemonicReveal = lazy(() => import('./components/modals/MnemonicReveal'));
 const AssetDetailModal = lazy(() => import('./components/modals/AssetDetailModal'));
 const TransactionHistoryModal = lazy(() => import('./components/dashboard/TransactionHistoryModal'));
-const SettingsModal = lazy(() => import('./components/dashboard/SettingsModal'));
+const SettingsScreen = lazy(() => import('./components/dashboard/SettingsScreen'));
 const ReceiveModal = lazy(() => import('./components/modals/ReceiveModal'));
 const RequestFlow = lazy(() => import('./features/assets/RequestFlow'));
 const ScannerModal = lazy(() => import('./components/modals/ScannerModal'));
@@ -151,6 +151,18 @@ function App({
   const [showSettings, setShowSettings] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
+
+  // Settings and Contacts are full-screen siblings at the same z-index, so
+  // opening one must close the other (otherwise the later-rendered screen
+  // stacks on top and the toggle appears to do nothing).
+  const openSettings = useCallback(() => {
+    setShowContacts(false);
+    setShowSettings(true);
+  }, []);
+  const openContacts = useCallback(() => {
+    setShowSettings(false);
+    setShowContacts(true);
+  }, []);
 
   const getStoredActiveChain = (): 'arc-testnet' | 'aevum-testnet' => {
     try {
@@ -1227,7 +1239,7 @@ function App({
         ) : null}
 
         {showSettings ? (
-          <SettingsModal
+          <SettingsScreen
             accounts={accounts}
             activeAccountIndex={activeAccountIndex}
             hasSessionSeed={hasSessionSeed}
@@ -1235,10 +1247,7 @@ function App({
             addAccountError={addAccountError}
             isAddingAccount={isAddingAccount}
             onClose={() => setShowSettings(false)}
-            onOpenContacts={() => {
-              setShowSettings(false);
-              setShowContacts(true);
-            }}
+            onOpenContacts={openContacts}
             onSwitchAccount={handleSwitchAccountClick}
             onRenameAccount={handleRenameAccount}
             onRemoveAccount={handleRemoveAccountConfirm}
@@ -1350,11 +1359,11 @@ function App({
 
       <BottomNavigation
         showContacts={showContacts}
-        setShowContacts={setShowContacts}
+        setShowContacts={(value) => (value ? openContacts() : setShowContacts(false))}
         showScanner={showScanner}
         setShowScanner={setShowScanner}
         showSettings={showSettings}
-        setShowSettings={setShowSettings}
+        setShowSettings={(value) => (value ? openSettings() : setShowSettings(false))}
       />
     </div>
   );

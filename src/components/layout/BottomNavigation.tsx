@@ -42,7 +42,7 @@ export const BottomNavigation = memo(function BottomNavigation({
 
         {/* Right: Settings */}
         <button
-          onClick={() => setShowSettings(true)}
+          onClick={() => setShowSettings(!showSettings)}
           className="group flex h-11 w-11 items-center justify-center rounded-full transition-fast hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
           aria-label="Settings"
           aria-pressed={showSettings}

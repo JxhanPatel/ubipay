@@ -42,7 +42,7 @@ export const ContactForm = memo(function ContactForm({
     <div className="flex flex-col gap-5">
       <label className="block">
         <span className="mb-2 block text-[13px] font-medium text-[color:var(--contact-ink-2)]">
-          Wallet address or ArcName
+          Wallet address
         </span>
         <input
           value={input}
