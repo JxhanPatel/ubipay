@@ -20,6 +20,19 @@ describe('PasscodePad', () => {
     expect(onComplete).toHaveBeenCalledWith('1234');
   });
 
+  it('disables entry and shows Unlocking… while busy', () => {
+    const onComplete = vi.fn();
+    render(<PasscodePad mode="unlock" onComplete={onComplete} isBusy />);
+
+    expect(screen.getByText('Unlocking…')).toBeInTheDocument();
+    const digitButton = screen.getByRole('button', { name: '1' });
+    expect(digitButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+
+    fireEvent.click(digitButton);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
   it('clears the entry when moving from create to confirm mode', () => {
     const onComplete = vi.fn();
     const { rerender } = render(<PasscodePad mode="create" onComplete={onComplete} />);

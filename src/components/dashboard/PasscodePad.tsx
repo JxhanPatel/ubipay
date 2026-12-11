@@ -5,9 +5,11 @@ type PasscodePadProps = {
   mode: 'unlock' | 'create' | 'confirm';
   error?: string | null;
   onComplete: (pin: string) => void;
+  /** True while the submitted PIN is being verified/decrypted. */
+  isBusy?: boolean;
 };
 
-export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) => {
+export const PasscodePad = memo(({ mode, error, onComplete, isBusy }: PasscodePadProps) => {
   const [pin, setPin] = useState('');
   const pinRef = useRef('');
   const title = mode === 'unlock' ? 'Enter PIN' : mode === 'create' ? 'Create PIN' : 'Confirm PIN';
@@ -20,7 +22,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
   }, [mode, error]);
 
   const handleDigit = (digit: string) => {
-    if (pinRef.current.length >= 4) return;
+    if (isBusy || pinRef.current.length >= 4) return;
     const nextPin = pinRef.current + digit;
     pinRef.current = nextPin;
     setPin(nextPin);
@@ -30,6 +32,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
   };
 
   const handleBackspace = () => {
+    if (isBusy) return;
     const nextPin = pinRef.current.slice(0, -1);
     pinRef.current = nextPin;
     setPin(nextPin);
@@ -53,7 +56,9 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           aria-label="PIN entry"
           role="textbox"
           tabIndex={0}
+          aria-busy={isBusy || undefined}
           onKeyDown={(e) => {
+            if (isBusy) return;
             if (/^[0-9]$/.test(e.key)) handleDigit(e.key);
             else if (e.key === 'Backspace') handleBackspace();
             else if (e.key === 'Enter' && pinRef.current.length === 4) onComplete(pinRef.current);
@@ -74,7 +79,9 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           })}
         </div>
 
-        {error ? (
+        {isBusy ? (
+          <p className="mb-4 text-center text-sm text-[#A1A1AA]" aria-live="polite">Unlocking…</p>
+        ) : error ? (
           <p className="mb-4 text-center text-sm text-[#A85A4D]">{error}</p>
         ) : (
           <div className="mb-4 h-5" />
@@ -85,6 +92,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
             <button
               key={digit}
               type="button"
+              disabled={isBusy}
               onClick={() => handleDigit(digit)}
               className="press-effect rounded-[14px] border border-white/[0.06] bg-[#0F1115] py-3 text-lg font-medium text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#12141B]"
             >
@@ -93,6 +101,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           ))}
           <button
             type="button"
+            disabled={isBusy}
             onClick={handleBackspace}
             aria-label="Delete last digit"
             className="press-effect rounded-[14px] border border-white/[0.06] bg-[#0F1115] py-3 text-lg text-[#71717A] transition-fast hover:border-[#C2885B]/40 hover:bg-[#12141B]"
@@ -101,6 +110,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           </button>
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => handleDigit('0')}
             className="press-effect rounded-[14px] border border-white/[0.06] bg-[#0F1115] py-3 text-lg font-medium text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#12141B]"
           >
@@ -109,7 +119,7 @@ export const PasscodePad = memo(({ mode, error, onComplete }: PasscodePadProps) 
           <button
             type="button"
             onClick={() => onComplete(pin)}
-            disabled={pin.length < 4}
+            disabled={pin.length < 4 || isBusy}
             className="press-effect rounded-[14px] bg-[#C2885B] py-3 text-lg font-medium text-white transition-normal hover:bg-[#C27750] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitLabel}

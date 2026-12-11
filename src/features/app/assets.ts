@@ -22,6 +22,7 @@ export const ASSET_ICON_URLS: Record<string, string> = {
 export type AppScreenState =
   | 'setup'
   | 'unlock'
+  | 'unlocking'
   | 'create-passcode'
   | 'confirm-passcode'
   | 'dashboard'; /* taste-skill-ignore: PIN-vault security state */

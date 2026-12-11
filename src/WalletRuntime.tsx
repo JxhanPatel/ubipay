@@ -232,6 +232,15 @@ function App({
 
   // Wallet security / screen-flow state
   const [appState, setAppState] = useState<AppScreenState>(() => {
+    // The lightweight shell in App.tsx already collected the PIN and handed
+    // it over via `bootstrapPin`; the bootstrap effect below decrypts with
+    // it right after mount. Start in 'unlocking' so that first render shows
+    // the loading screen instead of flashing a fresh, empty PasscodePad
+    // (which 'unlock' would render) for the duration of the decrypt. A
+    // failed bootstrap decrypt falls back to 'unlock' in handleUnlock.
+    if (bootstrapPin) {
+      return 'unlocking'; /* taste-skill-ignore: PIN-vault security state */
+    }
     // A valid encrypted vault under `arc_wallet_pk` means a wallet exists on
     // this device — start locked and require the PIN. A leftover plaintext
     // value from before the vault existed is NOT a valid vault and falls
@@ -385,6 +394,10 @@ function App({
       // Never reveal whether the PIN was wrong vs. the stored data being
       // corrupted — both paths fail identically.
       clearSessionSeed();
+      // A failed bootstrap unlock started in 'unlocking' — surface the pad
+      // (with the generic error) so the user can retry. No-op when the PIN
+      // was typed directly on the pad, which is already in 'unlock'.
+      setAppState('unlock');
       setPasscodeError('Incorrect PIN. Try again.');
     } finally {
       setIsProcessing(false);
@@ -1026,8 +1039,20 @@ function App({
     sessionPinRef.current = '';
   }, [clearWalletData]);
 
+  if (appState === 'unlocking') {
+    // Bootstrap decrypt in progress (PIN already entered in the shell).
+    // Markup/text intentionally identical to App.tsx's Suspense fallback,
+    // so the chunk-load -> decrypt handoff reads as one loading state
+    // instead of flashing the PIN pad in between.
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#08090D] text-sm text-[#A1A1AA]">
+        Loading secure wallet…
+      </div>
+    );
+  }
+
   if (appState === 'unlock') {
-    return <PasscodePad mode="unlock" error={passcodeError} onComplete={handlePasscodeComplete} />;
+    return <PasscodePad mode="unlock" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
   }
 
   if (appState === 'create-passcode') {
