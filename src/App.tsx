@@ -1,7 +1,11 @@
 import { Component, Suspense, lazy, useRef, useState, type ReactNode } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import { PasscodePad } from './components/dashboard/PasscodePad';
+import { ForgotPinSheet } from './components/dashboard/ForgotPinSheet';
 import { getVaultFromStorage, parseVaultPayload } from './lib/pinVault';
-import { getActiveAccountIndex, getKeystoreForAccount } from './features/accounts/AccountStore';
+import { getPinLockout, getStoredPinLength } from './lib/pinSecurity';
+import logoUrl from './assets/logo.webp';
+import { getActiveAccountIndex, getKeystoreForAccount, getStoredAccountsMeta } from './features/accounts/AccountStore';
 import type { WalletRuntimeSetupAction } from './WalletRuntime';
 
 const SetupScreen = lazy(() => import('./components/modals/SetupScreen'));
@@ -20,8 +24,10 @@ const hasStoredWallet = (): boolean => {
 };
 
 const RuntimeFallback = () => (
-  <div className="flex min-h-screen items-center justify-center bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
-    Loading secure wallet…
+  <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
+    <img src={logoUrl} alt="" width={48} height={48} className="h-12 w-12 rounded-[var(--radius-control)] object-cover" />
+    <LoaderCircle className="h-5 w-5 animate-spin text-[color:var(--accent)]" aria-hidden="true" />
+    <p role="status">Loading secure wallet…</p>
   </div>
 );
 
@@ -60,6 +66,7 @@ function App() {
   const bootstrapPinRef = useRef<string>();
   const setupActionRef = useRef<WalletRuntimeSetupAction | null>(null);
   const [importInput, setImportInput] = useState('');
+  const [showForgotPin, setShowForgotPin] = useState(false);
 
   if (runtimeRequested) {
     return (
@@ -81,14 +88,35 @@ function App() {
   }
 
   if (hasWallet) {
+    const activeMeta = getStoredAccountsMeta().find((a) => a.index === getActiveAccountIndex());
+    const lockoutUntil = getPinLockout().lockoutUntil;
     return (
-      <PasscodePad
-        mode="unlock"
-        onComplete={(pin) => {
-          bootstrapPinRef.current = pin;
-          setRuntimeRequested(true);
-        }}
-      />
+      <>
+        <PasscodePad
+          mode="unlock"
+          lockoutUntil={lockoutUntil > 0 ? lockoutUntil : null}
+          pinLength={getStoredPinLength()}
+          accountLabel={activeMeta?.label ?? null}
+          accountAddress={activeMeta?.address ?? null}
+          onForgotPin={() => setShowForgotPin(true)}
+          onComplete={(pin) => {
+            bootstrapPinRef.current = pin;
+            setRuntimeRequested(true);
+          }}
+        />
+        <ForgotPinSheet
+          open={showForgotPin}
+          onClose={() => setShowForgotPin(false)}
+          onErase={() => {
+            // Dynamic import keeps the accounts/keystore graph out of the
+            // initial bundle; this only runs on the rare erase path.
+            void import('./lib/walletErase').then((module) => {
+              module.eraseWalletStorage();
+              window.location.reload();
+            });
+          }}
+        />
+      </>
     );
   }
 

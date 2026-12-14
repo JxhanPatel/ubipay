@@ -56,11 +56,11 @@ check('PIN pad: group focused/present after activation', await page.getByRole('g
 
 // 2. PIN entry by hardware keyboard only (digits are handled when pad group is focused).
 await page.getByRole('group', { name: 'PIN entry' }).focus();
-for (const d of ['1', '2', '3', '4']) await page.keyboard.press(d);
+for (const d of ['7', '3', '9', '1']) await page.keyboard.press(d);
 await page.waitForTimeout(700);
 const statusText = await page.locator('#pin-status').innerText().catch(() => '(none)');
 check('PIN pad: live digit status updated', /of 4 digits|Checking/.test(statusText), statusText.trim());
-for (const d of ['1', '2', '3', '4']) await page.keyboard.press(d);
+for (const d of ['7', '3', '9', '1']) await page.keyboard.press(d);
 await page.waitForTimeout(3000);
 check('dashboard: reached via keyboard PIN', await page.getByText('Total balance').count().then((n) => n > 0));
 
@@ -131,6 +131,17 @@ check('contacts: Escape from detail returns to list', (await page.getByRole('but
 await page.keyboard.press('Escape');
 await page.waitForTimeout(800);
 check('contacts: second Escape closes contacts', (await page.getByRole('button', { name: /Maya Chen/ }).count()) === 0);
+
+// 7b. Lock -> unlock: hardware digits must keep working after a mouse click
+// focuses a digit button (regression guard for the root-level key handler).
+check('lock: Tab reaches Lock wallet', await tabUntil('Lock wallet', 25));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(900);
+check('lock: unlock pad appears', (await page.getByRole('heading', { name: 'Enter your PIN' }).count()) > 0);
+await page.getByRole('button', { name: '7' }).click();
+for (const d of ['3', '9', '1']) await page.keyboard.press(d);
+await page.waitForTimeout(3000);
+check('lock: hardware PIN after click unlocks to dashboard', (await page.getByText('Total balance').count()) > 0);
 
 // 8. Accessibility-tree spot-check (screen-reader proxy via CDP).
 const session = await ctx.newCDPSession(page);

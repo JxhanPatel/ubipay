@@ -38,12 +38,12 @@ try {
   }
 
   await page.getByRole('button', { name: 'Try with a test wallet' }).click();
-  await page.getByText('Create PIN').waitFor({ timeout: 15_000 });
-  for (const digit of ['1', '2', '3', '4']) {
+  await page.getByText('Create a PIN').waitFor({ timeout: 15_000 });
+  for (const digit of ['7', '3', '9', '1']) {
     await page.getByRole('button', { name: digit, exact: true }).click();
   }
-  await page.getByText('Confirm PIN').waitFor();
-  for (const digit of ['1', '2', '3', '4']) {
+  await page.getByText('Confirm your PIN').waitFor();
+  for (const digit of ['7', '3', '9', '1']) {
     await page.getByRole('button', { name: digit, exact: true }).click();
   }
   try {

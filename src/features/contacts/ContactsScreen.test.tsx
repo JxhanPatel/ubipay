@@ -78,7 +78,7 @@ describe('ContactsScreen detail', () => {
     expect(screen.getByText(/give this address a name/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
-    const input = screen.getByPlaceholderText('e.g. Maya Chen');
+    const input = screen.getByPlaceholderText('e.g. Barney Stinson');
     expect(document.activeElement).toBe(input);
   });
 

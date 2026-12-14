@@ -55,7 +55,7 @@ async function makePage(w, h) {
   return { ctx, page };
 }
 const shot = async (page, w, name) => { await page.waitForTimeout(650); await page.screenshot({ path: `${OUT}/${w}-${name}.png` }); };
-const pin = async (page) => { for (const d of ['1', '2', '3', '4']) await page.getByRole('button', { name: d, exact: true }).click(); await page.waitForTimeout(400); };
+const pin = async (page) => { for (const d of ['7', '3', '9', '1']) await page.getByRole('button', { name: d, exact: true }).click(); await page.waitForTimeout(400); };
 const closeAny = async (page) => { await page.getByRole('button', { name: /close/i }).first().click().catch(() => {}); await page.waitForTimeout(450); };
 
 for (const [w, h] of [[390, 844], [320, 568], [768, 1024], [1440, 900]]) {

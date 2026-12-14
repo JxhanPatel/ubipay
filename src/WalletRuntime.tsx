@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Copy,
+  LoaderCircle,
   Lock,
   QrCode,
   RefreshCcw,
@@ -30,6 +31,20 @@ import {
   updateContactLabel,
 } from './features/contacts/contacts';
 import { resolveArcName, resolveArcNameReverse, clearArcNameCache } from './lib/arcName';
+import {
+  clearPinLockout,
+  getAutoLockMinutes,
+  getPinLockout,
+  getStoredPinLength,
+  isWeakPin,
+  recordPinFailure,
+  setAutoLockMinutes,
+  setStoredPinLength,
+  type AutoLockMinutes,
+  type PinLength,
+} from './lib/pinSecurity';
+import { ForgotPinSheet } from './components/dashboard/ForgotPinSheet';
+import { eraseWalletStorage } from './lib/walletErase';
 import {
   decryptPrivateKey,
   encryptPrivateKey,
@@ -222,6 +237,19 @@ function App({
   const [addContactLabel, setAddContactLabel] = useState('');
   const [addContactStatus, setAddContactStatus] = useState<'idle' | 'resolving'>('idle');
   const [addContactError, setAddContactError] = useState<string | null>(null);
+  const [pinLockoutUntil, setPinLockoutUntil] = useState<number | null>(() => {
+    const until = getPinLockout().lockoutUntil;
+    return until > 0 ? until : null;
+  });
+  const [pinLength, setPinLength] = useState<PinLength>(() => getStoredPinLength());
+  const [showForgotPin, setShowForgotPin] = useState(false);
+  const [showChangePin, setShowChangePin] = useState(false);
+  const [changePinStep, setChangePinStep] = useState<'current' | 'create' | 'confirm'>('current');
+  const [changePinDraft, setChangePinDraft] = useState('');
+  const [changePinError, setChangePinError] = useState<string | null>(null);
+  const [changePinBusy, setChangePinBusy] = useState(false);
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [autoLockMinutes, setAutoLockMinutesState] = useState<AutoLockMinutes>(() => getAutoLockMinutes());
 
   // Account management state
   const [accounts, setAccounts] = useState<AccountMeta[]>(() => getStoredAccountsMeta());
@@ -388,6 +416,8 @@ function App({
       setWallet(connectedWallet);
       setAppState('dashboard');
       setPasscodeError(null);
+      clearPinLockout();
+      setPinLockoutUntil(null);
       void refreshWalletData(connectedWallet);
 
       // One-time migration: if the legacy single-account keystore exists but no
@@ -407,6 +437,8 @@ function App({
       // was typed directly on the pad, which is already in 'unlock'.
       setAppState('unlock');
       setPasscodeError('Incorrect PIN. Try again.');
+      const lockout = recordPinFailure();
+      setPinLockoutUntil(lockout.lockoutUntil > 0 ? lockout.lockoutUntil : null);
     } finally {
       setIsProcessing(false);
     }
@@ -515,6 +547,12 @@ function App({
     }
 
     if (appState === 'create-passcode') {
+      if (isWeakPin(pin)) {
+        setPasscodeError('That PIN is too easy to guess. Choose a different one.');
+        return;
+      }
+      setStoredPinLength(pin.length === 6 ? 6 : 4);
+      setPinLength(pin.length === 6 ? 6 : 4);
       setPinDraft(pin);
       setPasscodeError(null);
       setAppState('confirm-passcode');
@@ -523,9 +561,9 @@ function App({
 
     if (appState === 'confirm-passcode') {
       if (pin !== pinDraft) {
-        setPasscodeError("Passcodes didn't match, try again");
-        setPinDraft('');
-        setAppState('create-passcode');
+        // Stay on Confirm with the draft intact — the user only retypes
+        // the confirmation instead of starting over from Create.
+        setPasscodeError("PINs didn't match. Try again.");
         return;
       }
 
@@ -575,6 +613,8 @@ function App({
         setPendingPrivateKey(null);
         setPendingWallet(null);
         setPinDraft('');
+        clearPinLockout();
+        setPinLockoutUntil(null);
         setAppState('dashboard');
         
         setPendingMnemonic(null);
@@ -612,6 +652,146 @@ function App({
     setPendingSessionSeed(null);
     sessionPinRef.current = '';
   };
+
+  // --- Change PIN (Settings → Security) ---
+  const closeChangePin = useCallback(() => {
+    setShowChangePin(false);
+    setChangePinStep('current');
+    setChangePinDraft('');
+    setChangePinError(null);
+    setChangePinBusy(false);
+  }, []);
+
+  const handleChangePinComplete = async (pin: string) => {
+    if (changePinStep === 'current') {
+      let verified = false;
+      try {
+        const vaultRaw = getVaultFromStorage();
+        const vaultPayload = vaultRaw ? parseVaultPayload(vaultRaw) : null;
+        let decryptedKey = '';
+        if (vaultPayload) {
+          decryptedKey = await decryptPrivateKey(vaultPayload, pin);
+        } else {
+          const keystore = getKeystoreForAccount(getActiveAccountIndex()) ?? getKeystoreFromStorage();
+          if (!keystore) throw new Error('Keystore not found');
+          decryptedKey = (await decryptWallet(keystore, pin)).privateKey;
+        }
+        const normalize = (value: string) => value.trim().toLowerCase().replace(/^0x/, '');
+        verified = Boolean(wallet) && normalize(decryptedKey) === normalize(wallet!.privateKey);
+      } catch {
+        verified = false;
+      }
+      if (!verified) {
+        setChangePinError('Current PIN is incorrect.');
+        return;
+      }
+      setChangePinError(null);
+      setChangePinStep('create');
+      return;
+    }
+
+    if (changePinStep === 'create') {
+      if (isWeakPin(pin)) {
+        setChangePinError('That PIN is too easy to guess. Choose a different one.');
+        return;
+      }
+      const nextLength: PinLength = pin.length === 6 ? 6 : 4;
+      setStoredPinLength(nextLength);
+      setPinLength(nextLength);
+      setChangePinDraft(pin);
+      setChangePinError(null);
+      setChangePinStep('confirm');
+      return;
+    }
+
+    // confirm step
+    if (pin !== changePinDraft) {
+      setChangePinError("PINs didn't match. Try again.");
+      return;
+    }
+    if (!wallet || !sessionPinRef.current) {
+      setChangePinError('Something went wrong. Try again.');
+      return;
+    }
+
+    setChangePinBusy(true);
+    setChangePinError(null);
+    try {
+      const oldPin = sessionPinRef.current;
+      // Re-encrypt per-account keystores (and the legacy keystore) first,
+      // then the seed vault, and the primary vault last so an interrupted
+      // change still unlocks with the old PIN via the vault-first path.
+      const metas = getStoredAccountsMeta();
+      for (const meta of metas) {
+        const keystore = getKeystoreForAccount(meta.index);
+        if (!keystore) continue;
+        const decrypted = await decryptWallet(keystore, oldPin);
+        setKeystoreForAccount(meta.index, await encryptWallet(decrypted.privateKey, pin));
+      }
+      const legacyKeystore = getKeystoreFromStorage();
+      if (legacyKeystore && !metas.some((m) => m.index === 0)) {
+        const decrypted = await decryptWallet(legacyKeystore, oldPin);
+        setKeystoreInStorage(await encryptWallet(decrypted.privateKey, pin));
+      }
+      const sessionSeed = getSessionSeed();
+      if (sessionSeed) {
+        setSeedVaultInStorage(serializeVaultPayload(await encryptSeedPhrase(sessionSeed, pin)));
+      }
+      setVaultInStorage(serializeVaultPayload(await encryptPrivateKey(wallet.privateKey, pin)));
+      sessionPinRef.current = pin;
+      clearPinLockout();
+      setPinLockoutUntil(null);
+      closeChangePin();
+      setSecurityNotice('PIN changed successfully.');
+    } catch {
+      setChangePinError('Couldn’t change your PIN. Try again.');
+    } finally {
+      setChangePinBusy(false);
+    }
+  };
+
+  const handleAutoLockMinutesChange = useCallback((minutes: AutoLockMinutes) => {
+    setAutoLockMinutesState(minutes);
+    setAutoLockMinutes(minutes);
+  }, []);
+
+  // Auto-lock: when the tab/app is hidden, lock immediately or after the
+  // configured grace period. Never locks mid-send.
+  const txStateRef = useRef(txState);
+  txStateRef.current = txState;
+  useEffect(() => {
+    if (!wallet) return undefined;
+    let lockTimer: number | undefined;
+    const clearTimer = () => {
+      if (lockTimer !== undefined) {
+        window.clearTimeout(lockTimer);
+        lockTimer = undefined;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        clearTimer();
+        return;
+      }
+      if (txStateRef.current === 'pending' || txStateRef.current === 'confirming') return;
+      if (autoLockMinutes === 0) {
+        handleLock();
+        return;
+      }
+      clearTimer();
+      lockTimer = window.setTimeout(() => {
+        if (document.visibilityState === 'hidden') handleLock();
+      }, autoLockMinutes * 60_000);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearTimer();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+    // handleLock is re-created per render; wallet/autoLockMinutes are the
+    // meaningful triggers for re-subscribing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, autoLockMinutes]);
 
   // --- Account management helpers ---
   const setActiveAccountIndexWithState = (index: number) => {
@@ -1065,14 +1245,39 @@ function App({
     // so the chunk-load -> decrypt handoff reads as one loading state
     // instead of flashing the PIN pad in between.
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
-        Loading secure wallet…
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
+        <img src={logoUrl} alt="" width={48} height={48} className="h-12 w-12 rounded-[var(--radius-control)] object-cover" />
+        <LoaderCircle className="h-5 w-5 animate-spin text-[color:var(--accent)]" aria-hidden="true" />
+        <p role="status">Loading secure wallet…</p>
       </div>
     );
   }
 
   if (appState === 'unlock') {
-    return <PasscodePad mode="unlock" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
+    const activeMeta = accounts.find((a) => a.index === activeAccountIndex) ?? accounts[0];
+    return (
+      <>
+        <PasscodePad
+          mode="unlock"
+          error={passcodeError}
+          onComplete={handlePasscodeComplete}
+          isBusy={isProcessing}
+          pinLength={pinLength}
+          lockoutUntil={pinLockoutUntil}
+          accountLabel={activeMeta?.label ?? null}
+          accountAddress={activeMeta?.address ?? null}
+          onForgotPin={() => setShowForgotPin(true)}
+        />
+        <ForgotPinSheet
+          open={showForgotPin}
+          onClose={() => setShowForgotPin(false)}
+          onErase={() => {
+            eraseWalletStorage();
+            window.location.reload();
+          }}
+        />
+      </>
+    );
   }
 
   // Mnemonic reveal screen - shown immediately after wallet creation, BEFORE any PIN step.
@@ -1092,11 +1297,23 @@ function App({
   }
 
   if (appState === 'create-passcode') {
-    return <PasscodePad mode="create" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
+    return (
+      <PasscodePad
+        mode="create"
+        error={passcodeError}
+        onComplete={handlePasscodeComplete}
+        isBusy={isProcessing}
+        pinLength={pinLength}
+        onPinLengthChange={(next) => {
+          setPinLength(next);
+          setStoredPinLength(next);
+        }}
+      />
+    );
   }
 
   if (appState === 'confirm-passcode') {
-    return <PasscodePad mode="confirm" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
+    return <PasscodePad mode="confirm" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} pinLength={pinLength} />;
   }
 
   // No wallet - show create/import screen
@@ -1313,7 +1530,43 @@ function App({
             onRemoveAccount={handleRemoveAccountConfirm}
             onAddAccount={() => void handleAddAccount()}
             onRemoveWallet={handleRemoveWallet}
+            onChangePin={() => {
+              setSecurityNotice(null);
+              setChangePinStep('current');
+              setChangePinDraft('');
+              setChangePinError(null);
+              setShowChangePin(true);
+            }}
+            onLockNow={handleLock}
+            autoLockMinutes={autoLockMinutes}
+            onChangeAutoLockMinutes={handleAutoLockMinutesChange}
+            securityNotice={securityNotice}
           />
+        ) : null}
+
+        {showChangePin && wallet ? (
+          <Sheet open onClose={closeChangePin} title="Change PIN" dismissible={!changePinBusy}>
+            <PasscodePad
+              variant="embedded"
+              mode={changePinStep === 'current' ? 'unlock' : changePinStep === 'create' ? 'create' : 'confirm'}
+              title={changePinStep === 'current' ? 'Current PIN' : changePinStep === 'create' ? 'New PIN' : 'Confirm new PIN'}
+              subtitle={
+                changePinStep === 'current'
+                  ? 'Enter your current PIN to continue'
+                  : changePinStep === 'create'
+                    ? 'Choose the PIN you’ll use from now on'
+                    : 'Enter the new PIN again'
+              }
+              error={changePinError}
+              isBusy={changePinBusy}
+              pinLength={pinLength}
+              onPinLengthChange={(next) => {
+                setPinLength(next);
+                setStoredPinLength(next);
+              }}
+              onComplete={(newPin) => void handleChangePinComplete(newPin)}
+            />
+          </Sheet>
         ) : null}
 
         {showReceive ? (

@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ChevronRight, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, KeyRound, LoaderCircle, Lock, Plus, Trash2 } from 'lucide-react';
 import type { AccountMeta } from '../../features/accounts/accounts';
+import { AUTO_LOCK_OPTIONS, type AutoLockMinutes } from '../../lib/pinSecurity';
 
 type SettingsScreenProps = {
   accounts: AccountMeta[];
@@ -16,6 +17,14 @@ type SettingsScreenProps = {
   onRemoveAccount: (index: number) => void;
   onAddAccount: () => void;
   onRemoveWallet: () => void;
+  /** Opens the Change PIN flow (verify current → new → confirm). */
+  onChangePin?: () => void;
+  /** Locks the wallet immediately. */
+  onLockNow?: () => void;
+  autoLockMinutes?: AutoLockMinutes;
+  onChangeAutoLockMinutes?: (minutes: AutoLockMinutes) => void;
+  /** One-line confirmation shown after a security change (e.g. PIN changed). */
+  securityNotice?: string | null;
 };
 
 export const SettingsScreen = memo(function SettingsScreen({
@@ -32,6 +41,11 @@ export const SettingsScreen = memo(function SettingsScreen({
   onRemoveAccount,
   onAddAccount,
   onRemoveWallet,
+  onChangePin,
+  onLockNow,
+  autoLockMinutes = 1,
+  onChangeAutoLockMinutes,
+  securityNotice = null,
 }: SettingsScreenProps) {
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [editingAccountIndex, setEditingAccountIndex] = useState<number | null>(null);
@@ -231,6 +245,72 @@ export const SettingsScreen = memo(function SettingsScreen({
               <p className="text-xs text-[color:var(--negative)]">{addAccountError}</p>
             ) : null}
           </div>
+
+          {(onChangePin || onLockNow || onChangeAutoLockMinutes) ? (
+            <div className="flex flex-col gap-3">
+              <p className="px-1 text-[13px] font-medium text-[color:var(--ink-2)]">Security</p>
+
+              {securityNotice ? (
+                <p role="status" className="rounded-[var(--radius-card)] border border-[color:var(--positive)]/40 bg-[color:var(--positive)]/10 px-3 py-2 text-xs text-[color:var(--positive)]">
+                  {securityNotice}
+                </p>
+              ) : null}
+
+              {onChangePin ? (
+                <button
+                  type="button"
+                  onClick={onChangePin}
+                  className="focus-ring flex min-h-11 w-full items-center justify-between rounded-[var(--radius-card)] bg-[color:var(--surface)] px-4 py-3 text-left text-[color:var(--ink)] transition-fast hover:bg-[color:var(--raised)]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <KeyRound className="h-4 w-4 shrink-0 text-[color:var(--ink-2)]" aria-hidden="true" />
+                    <span className="text-[15px] font-medium">Change PIN</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--ink-3)]" aria-hidden="true" />
+                </button>
+              ) : null}
+
+              {onLockNow ? (
+                <button
+                  type="button"
+                  onClick={onLockNow}
+                  className="focus-ring flex min-h-11 w-full items-center justify-between rounded-[var(--radius-card)] bg-[color:var(--surface)] px-4 py-3 text-left text-[color:var(--ink)] transition-fast hover:bg-[color:var(--raised)]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Lock className="h-4 w-4 shrink-0 text-[color:var(--ink-2)]" aria-hidden="true" />
+                    <span className="text-[15px] font-medium">Lock now</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--ink-3)]" aria-hidden="true" />
+                </button>
+              ) : null}
+
+              {onChangeAutoLockMinutes ? (
+                <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-[color:var(--surface)] p-4">
+                  <p className="text-[13px] font-medium text-[color:var(--ink)]">Auto-lock when you leave the app</p>
+                  <p className="text-[12px] leading-relaxed text-[color:var(--ink-3)]">
+                    Locks the wallet after switching away or closing the tab for this long.
+                  </p>
+                  <div className="flex items-center gap-1 rounded-full border border-white/10 bg-[color:var(--ground)] p-1" role="group" aria-label="Auto-lock interval">
+                    {AUTO_LOCK_OPTIONS.map((option) => (
+                      <button
+                        key={option.minutes}
+                        type="button"
+                        aria-pressed={autoLockMinutes === option.minutes}
+                        onClick={() => onChangeAutoLockMinutes(option.minutes)}
+                        className={`focus-ring min-h-11 flex-1 rounded-full px-2 text-[13px] font-medium transition-colors ${
+                          autoLockMinutes === option.minutes
+                            ? 'bg-[color:var(--ink)] text-[color:var(--ground)]'
+                            : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="flex flex-col gap-3">
             <p className="px-1 text-[13px] font-medium text-[color:var(--negative)]">Danger zone</p>
