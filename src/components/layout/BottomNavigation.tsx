@@ -23,7 +23,7 @@ export const BottomNavigation = memo(function BottomNavigation({
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-white/5 bg-[color:var(--ground)]/95"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-white/10 bg-[color:var(--surface)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="relative mx-auto flex h-[76px] max-w-md items-center justify-around lg:max-w-6xl">
