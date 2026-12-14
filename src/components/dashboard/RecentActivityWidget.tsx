@@ -21,22 +21,22 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
 
   return (
     <section className="px-2">
-      <div className="rounded-[20px] border border-white/5 bg-[#111216] p-4">
+      <div className="rounded-[var(--radius-sheet)] border border-white/5 bg-[color:var(--surface)] p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-[#F5F3FF]">Recent Activity</h3>
+          <h2 className="text-sm font-semibold text-[color:var(--ink)]">Recent activity</h2>
           <div className="flex items-center gap-3">
             {isHistoryLoading ? (
-              <span className="flex items-center gap-1.5 text-[11px] text-[#71717A]">
+              <span className="flex items-center gap-1.5 text-[11px] text-[color:var(--ink-2)]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C2885B]"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--accent)]"
                 />
                 {showSkeleton ? 'Loading…' : 'Updating…'}
               </span>
             ) : null}
             <button
               onClick={onSeeAll}
-              className="text-xs text-[#C2885B] hover:text-[#A166FF] transition-colors"
+              className="focus-ring flex min-h-11 items-center rounded-full px-2 text-xs font-medium text-[color:var(--accent)] transition-colors hover:text-[color:var(--accent-soft)]"
             >
               See All →
             </button>
@@ -61,17 +61,17 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
                 ? ArrowDownLeft
                 : ArrowUpRight;
             const statusColor = hasCombinedSwap
-              ? 'text-[#C2885B]'
+              ? 'text-[color:var(--accent)]'
               : isIncoming
-                ? 'text-emerald-500'
-                : 'text-rose-500';
+                ? 'text-[color:var(--positive)]'
+                : 'text-[color:var(--negative)]';
             const actionText = hasCombinedSwap ? 'Swap' : isIncoming ? 'Received' : 'Sent';
             const preposition = isIncoming ? 'from' : 'to';
 
             return (
               <div
                 key={transaction.hash}
-                className={`flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-white/[0.025] transition-colors duration-180 ${hasCombinedSwap ? 'bg-[#16171C]/5' : ''}`}
+                className={`flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-white/[0.025] transition-colors duration-180 ${hasCombinedSwap ? 'bg-[color:var(--raised)]/5' : ''}`}
               >
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.03] ${statusColor}`}
@@ -81,14 +81,14 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
                 <div className="flex-1 min-w-0">
                   {hasCombinedSwap ? (
                     <>
-                      <p className="text-sm text-[#F5F3FF] truncate">Swap</p>
+                      <p className="text-sm text-[color:var(--ink)] truncate">Swap</p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <TokenIcon
                           symbol={transaction.inputSymbol ?? ''}
                           size={14}
                           className="h-3.5 w-3.5 text-[8px]"
                         />
-                        <span className="text-xs text-[#A1A1AA] truncate">
+                        <span className="text-xs text-[color:var(--ink-2)] truncate">
                           {transaction.inputSymbol} → {transaction.outputSymbol}
                         </span>
                         <TokenIcon
@@ -99,25 +99,25 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
                       </div>
                     </>
                   ) : (
-                    <p className="text-sm text-[#F5F3FF] truncate">
+                    <p className="text-sm text-[color:var(--ink)] truncate">
                       {actionText} {transaction.tokenSymbol} {preposition}{' '}
-                      <span className="text-[#71717A] truncate">{truncateAddress(counterparty)}</span>
+                      <span className="text-[color:var(--ink-2)] truncate">{truncateAddress(counterparty)}</span>
                     </p>
                   )}
                 </div>
                 <div className="text-right shrink-0">
                   {hasCombinedSwap ? (
                     <div className="flex flex-col items-end gap-0.5">
-                      <p className="font-mono text-xs font-medium text-rose-400">
+                      <p className="tabular-nums text-xs font-medium text-[color:var(--negative)]">
                         -{formatDisplayBalance(transaction.inputValue ?? '0')} {transaction.inputSymbol}
                       </p>
-                      <p className="font-mono text-xs font-medium text-emerald-400">
+                      <p className="tabular-nums text-xs font-medium text-[color:var(--positive)]">
                         +{formatDisplayBalance(transaction.outputValue ?? '0')} {transaction.outputSymbol}
                       </p>
                     </div>
                   ) : (
                     <p
-                      className={`font-mono text-xs font-medium ${isIncoming ? 'text-emerald-400' : 'text-rose-400'}`}
+                      className={`tabular-nums text-xs font-medium ${isIncoming ? 'text-[color:var(--positive)]' : 'text-[color:var(--negative)]'}`}
                     >
                       {isIncoming ? '+' : '-'}
                       {tokenDisplay} {transaction.tokenSymbol}
@@ -128,7 +128,7 @@ export const RecentActivityWidget = memo(function RecentActivityWidget({
             );
           })}
           {!isHistoryLoading && transactions.length === 0 ? (
-            <p className="py-4 text-center text-sm text-[#71717A]">No recent transactions</p>
+            <p className="py-4 text-center text-sm text-[color:var(--ink-2)]">No recent transactions</p>
           ) : null}
         </div>
       </div>

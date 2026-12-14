@@ -54,8 +54,8 @@ describe('Swap Component', () => {
       />
     );
     expect(screen.queryByText('Swap Tokens')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Amount')).toBeInTheDocument();
-    expect(screen.getByText('Get Quote')).toBeInTheDocument();
+    expect(screen.getByLabelText('Send')).toBeInTheDocument();
+    expect(screen.getByText('Get quote')).toBeInTheDocument();
   });
 
   it('shows quote after clicking Get Quote', async () => {
@@ -67,8 +67,8 @@ describe('Swap Component', () => {
         tokenAssets={mockTokenAssets}
       />
     );
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => {
       expect(screen.getByText('Exchange Rate')).toBeInTheDocument();
     });
@@ -83,10 +83,10 @@ describe('Swap Component', () => {
         tokenAssets={mockTokenAssets}
       />
     );
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => {
-      expect(screen.getByText('Network Fee (USDC)')).toBeInTheDocument();
+      expect(screen.getByText('Network fee (USDC)')).toBeInTheDocument();
       expect(screen.getByText('Exchange Rate')).toBeInTheDocument();
       expect(screen.getByText('Estimated Output')).toBeInTheDocument();
     });
@@ -133,7 +133,7 @@ describe('Swap Component', () => {
 
     // After swap, no quote or error should be displayed
     expect(screen.queryByText('Exchange Rate')).not.toBeInTheDocument();
-    expect(screen.queryByText('Swap Error')).not.toBeInTheDocument();
+    expect(screen.queryByText('Swap error')).not.toBeInTheDocument();
   });
 
   it('executes swap when the swap execution button is clicked', async () => {
@@ -149,13 +149,16 @@ describe('Swap Component', () => {
     );
 
     // Enter amount and get quote
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     
     // Wait for quote to appear
     await waitFor(() => {
       expect(screen.getByText('Exchange Rate')).toBeInTheDocument();
     });
+
+    // UX-12: resting on the review stage must not have broadcast anything yet.
+    expect(mockWallet.sendTransaction).not.toHaveBeenCalled();
 
     // Click the swap execution button (labeled "Swap")
     const swapButton = screen.getByText('Swap');
@@ -191,8 +194,8 @@ describe('Swap Component', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('Swap'));
@@ -214,8 +217,8 @@ describe('Swap Component', () => {
     // Click token swap button to swap from/to tokens (from becomes EURC, to becomes USDC)
     fireEvent.click(screen.getByLabelText('Swap tokens'));
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('Swap'));
@@ -262,8 +265,8 @@ describe('Swap Component', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('Swap'));
@@ -314,8 +317,8 @@ describe('Swap Component', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
     fireEvent.click(screen.getByText('Swap'));
     await waitFor(() => expect(screen.getByText('Done')).toBeInTheDocument());
@@ -333,13 +336,13 @@ describe('Swap Component', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => expect(screen.getByText('Exchange Rate')).toBeInTheDocument());
     await waitFor(() => expect(mockProvider.estimateGas).toHaveBeenCalled());
 
     const callsAfterQuote = mockProvider.estimateGas.mock.calls.length;
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '101' } });
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '101' } });
 
     expect(mockProvider.estimateGas).toHaveBeenCalledTimes(callsAfterQuote);
     expect(screen.queryByText('Exchange Rate')).not.toBeInTheDocument();
@@ -355,8 +358,8 @@ describe('Swap Component', () => {
         onSwapSuccess={vi.fn()}
       />
     );
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => {
       expect(screen.getByText('Swap')).toBeInTheDocument();
     });
@@ -372,7 +375,7 @@ describe('Swap Component', () => {
         onSwapSuccess={vi.fn()}
       />
     );
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
     expect(screen.queryByText('Swap')).not.toBeInTheDocument();
   });
 
@@ -399,10 +402,10 @@ describe('Swap Component', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Amount'), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('Get Quote'));
+    fireEvent.change(screen.getByLabelText('Send'), { target: { value: '100' } });
+    fireEvent.click(screen.getByText('Get quote'));
     await waitFor(() => {
-      expect(screen.getByText('Swap Error')).toBeInTheDocument();
+      expect(screen.getByText('Swap error')).toBeInTheDocument();
     });
 
     // Verify the component shows the error and does not attempt the swap

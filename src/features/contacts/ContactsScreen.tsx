@@ -54,6 +54,12 @@ export const ContactsScreen = memo(function ContactsScreen({
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
   const [arcHandle, setArcHandle] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const selectedContact = useMemo(
     () => contacts.find((contact) => contact.address.toLowerCase() === selectedAddress?.toLowerCase()) ?? null,
     [contacts, selectedAddress],
@@ -123,7 +129,7 @@ export const ContactsScreen = memo(function ContactsScreen({
   };
 
   return (
-    <div className="fixed inset-0 z-[5] overflow-y-auto bg-[color:var(--contact-ground)] pb-28">
+    <div className="fixed inset-0 z-[5] overflow-y-auto bg-[color:var(--ground)] pb-28">
       <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3">
         {selectedContact ? (
           <div className="contact-sheet-enter">
@@ -149,7 +155,7 @@ export const ContactsScreen = memo(function ContactsScreen({
               <button
                 type="button"
                 onClick={() => setIsComposing(false)}
-                className="flex items-center gap-1.5 rounded-full py-1 pr-3 text-[14px] text-[color:var(--contact-ink-2)] transition-fast hover:text-[color:var(--contact-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)]"
+                className="flex items-center gap-1.5 rounded-full py-1 pr-3 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Contacts
@@ -157,13 +163,13 @@ export const ContactsScreen = memo(function ContactsScreen({
               <h1 className="sr-only">New contact</h1>
             </div>
 
-            <div className="flex items-center gap-3 rounded-[16px] bg-[color:var(--contact-surface)] p-4">
+            <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[color:var(--surface)] p-4">
               <ContactAvatar contact={previewContact} size={48} />
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-medium text-[color:var(--contact-ink)]">
+                <p className="truncate text-[15px] font-medium text-[color:var(--ink)]">
                   {addContactLabel.trim() || formatContactLabel(previewContact)}
                 </p>
-                <p className="truncate text-[12px] tabular-nums text-[color:var(--contact-ink-3)]">
+                <p className="truncate text-[12px] tabular-nums text-[color:var(--ink-3)]">
                   {addContactInput.trim() || 'Address preview'}
                 </p>
               </div>
@@ -188,19 +194,19 @@ export const ContactsScreen = memo(function ContactsScreen({
                   type="button"
                   onClick={onClose}
                   aria-label="Close contacts"
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--contact-ink-2)] transition-fast hover:bg-[color:var(--contact-surface)] hover:text-[color:var(--contact-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-2)] transition-fast hover:bg-[color:var(--surface)] hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <h1 className="text-[20px] font-medium leading-tight text-[color:var(--contact-ink)]">
+                <h1 className="text-[20px] font-medium leading-tight text-[color:var(--ink)]">
                   Contacts
                 </h1>
               </div>
               <button
                 type="button"
                 onClick={() => setIsComposing(true)}
-                className="press-effect flex items-center gap-1.5 rounded-full bg-[color:var(--contact-ink)] px-3.5 text-[14px] font-medium text-[color:var(--contact-ground)] transition-normal hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)]"
-                style={{ height: 36 }}
+                className="press-effect flex items-center gap-1.5 rounded-full bg-[color:var(--ink)] px-3.5 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
+                style={{ height: 44 }}
               >
                 <Plus className="h-4 w-4" />
                 Add
@@ -208,22 +214,26 @@ export const ContactsScreen = memo(function ContactsScreen({
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--contact-ink-3)]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--ink-3)]" />
+              <label htmlFor="contact-search" className="sr-only">Search contacts</label>
               <input
+                id="contact-search"
+                name="search"
                 type="text"
+                autoComplete="off"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search by name or address"
                 spellCheck={false}
-                className="w-full rounded-full bg-[color:var(--contact-surface)] pl-9 pr-9 text-[15px] text-[color:var(--contact-ink)] outline-none placeholder:text-[color:var(--contact-ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)]"
-                style={{ height: 36 }}
+                className="w-full rounded-full bg-[color:var(--surface)] pl-9 pr-9 text-[15px] text-[color:var(--ink)] outline-none placeholder:text-[color:var(--ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
+                style={{ height: 44 }}
               />
               {isSearching ? (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[color:var(--contact-ink-3)] transition-fast hover:text-[color:var(--contact-ink)]"
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[color:var(--ink-3)] transition-fast hover:text-[color:var(--ink)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -231,14 +241,14 @@ export const ContactsScreen = memo(function ContactsScreen({
             </div>
 
             {isSearching ? (
-              <p className="text-[12px] tabular-nums text-[color:var(--contact-ink-2)]">
+              <p className="text-[12px] tabular-nums text-[color:var(--ink-2)]">
                 {filtered.length} of {contacts.length} contacts
               </p>
             ) : null}
 
             {filtered.length === 0 ? (
-              <div className="rounded-[16px] bg-[color:var(--contact-surface)] p-5">
-                <p className="text-[15px] leading-relaxed text-[color:var(--contact-ink)]">
+              <div className="rounded-[var(--radius-card)] bg-[color:var(--surface)] p-5">
+                <p className="text-[15px] leading-relaxed text-[color:var(--ink)]">
                   {contacts.length === 0
                     ? 'No contacts yet. Save an address after a send, or add one now.'
                     : `No contacts match “${query.trim()}”.`}
@@ -247,8 +257,8 @@ export const ContactsScreen = memo(function ContactsScreen({
                   <button
                     type="button"
                     onClick={() => setIsComposing(true)}
-                    className="mt-4 rounded-full bg-[color:var(--contact-ink)] px-4 text-[14px] font-medium text-[color:var(--contact-ground)] transition-normal hover:opacity-90"
-                    style={{ height: 36 }}
+                    className="mt-4 rounded-full bg-[color:var(--ink)] px-4 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90"
+                    style={{ height: 44 }}
                   >
                     Add a contact
                   </button>
@@ -256,7 +266,7 @@ export const ContactsScreen = memo(function ContactsScreen({
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="mt-4 rounded-full px-1 text-[14px] text-[color:var(--contact-ink-2)] transition-fast hover:text-[color:var(--contact-ink)]"
+                    className="mt-4 rounded-full px-1 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
                     style={{ height: 32 }}
                   >
                     Clear search
@@ -267,7 +277,7 @@ export const ContactsScreen = memo(function ContactsScreen({
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <section key={group.label} className="flex flex-col gap-2">
-                    <h2 className="px-1 text-[13px] font-medium text-[color:var(--contact-ink-2)]">
+                    <h2 className="px-1 text-[13px] font-medium text-[color:var(--ink-2)]">
                       {group.label}
                     </h2>
                     <ul className="flex flex-col gap-2">

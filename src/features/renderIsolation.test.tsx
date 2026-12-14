@@ -61,7 +61,7 @@ describe('modal render isolation', () => {
     render(<Parent />);
     const initialRenders = parentRenders;
 
-    fireEvent.change(screen.getByPlaceholderText('0.10'), { target: { value: '1.25' } });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '1.25' } });
 
     expect(parentRenders).toBe(initialRenders);
   });

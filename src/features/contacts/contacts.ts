@@ -160,7 +160,7 @@ export const formatContactLabel = (contact: Contact): string => {
     return address;
   }
 
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
 };
 
 export const filterContacts = (contacts: Contact[], query: string): Contact[] => {

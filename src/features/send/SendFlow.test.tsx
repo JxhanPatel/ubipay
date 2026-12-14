@@ -38,20 +38,25 @@ describe('SendFlow', () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('0x... or name.arc'), {
+    fireEvent.change(screen.getByPlaceholderText('0x… or name.arc'), {
       target: { value: 'jxhan.arc' },
     });
-    fireEvent.change(screen.getByPlaceholderText('0.10'), {
+    fireEvent.change(screen.getByPlaceholderText('0.00'), {
       target: { value: '1' },
     });
-    fireEvent.click(screen.getByText('Confirm payment'));
+    fireEvent.click(screen.getByText('Review payment'));
 
     await waitFor(() => expect(provider.estimateGas).toHaveBeenCalled());
     expect(provider.estimateGas).toHaveBeenCalledWith(expect.objectContaining({
       to: FALLBACK_ARC_ADDRESS,
     }));
 
-    fireEvent.click(await screen.findByText('Send Now'));
+    // Back returns to the form with the entered amount intact (UX-11).
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('1');
+    fireEvent.click(screen.getByText('Review payment'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Send' }));
     expect(onExecuteSend).toHaveBeenCalledWith(expect.objectContaining({
       resolvedRecipient: FALLBACK_ARC_ADDRESS,
       amount: '1',

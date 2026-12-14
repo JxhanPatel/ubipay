@@ -36,6 +36,17 @@ describe('WalletRuntime bootstrap unlock', () => {
     expect(screen.queryByText('Loading secure wallet…')).not.toBeInTheDocument();
   });
 
+  it('shows the recovery phrase before the PIN pad when creating a wallet (UX-01)', async () => {
+    localStorage.clear();
+    render(<WalletRuntime initialSetupAction={{ type: 'create' }} />);
+
+    // Regression: the mnemonic branch used to sit below the create-passcode
+    // returns, so a brand-new wallet skipped its recovery phrase entirely.
+    expect(await screen.findByRole('heading', { name: 'Save your recovery phrase' })).toBeInTheDocument();
+    expect(screen.getByLabelText('I have saved my recovery phrase somewhere safe.')).toBeInTheDocument();
+    expect(screen.queryByText('Create PIN')).not.toBeInTheDocument();
+  });
+
   it('shows the PIN pad immediately when locked without a bootstrap PIN', () => {
     render(<WalletRuntime />);
 

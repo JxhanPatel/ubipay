@@ -47,7 +47,7 @@ try {
     await page.getByRole('button', { name: digit, exact: true }).click();
   }
   try {
-    await page.getByText('Total Balance').waitFor({ timeout: 15_000 });
+    await page.getByText('Total balance').waitFor({ timeout: 15_000 });
   } catch (error) {
     await page.screenshot({ path: '/tmp/opencode/ubipay-smoke.png', fullPage: true });
     console.error('BODY TEXT:', await page.locator('body').innerText());
@@ -75,7 +75,7 @@ try {
     ok: true,
     initialRuntimeRequests: 0,
     runtimeRequestsAfterAction: runtimeRequests.length,
-    finalText: 'Total Balance',
+    finalText: 'Total balance',
     qrOverlayWidth,
   }, null, 2));
 } finally {

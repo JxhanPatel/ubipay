@@ -23,10 +23,13 @@ export const buildFeeSummary = (params: {
   sentAmount: string;
   sentSymbol: string;
   estimatedFeeUsdc: string | null;
+  /** Native gas asset of the active chain; the total only makes sense when the
+   *  sent asset IS the gas asset. Defaults to USDC (Arc) for existing callers. */
+  nativeSymbol?: string;
 }): { showTotal: boolean; total: string | null } => {
-  const { sentAmount, sentSymbol, estimatedFeeUsdc } = params;
+  const { sentAmount, sentSymbol, estimatedFeeUsdc, nativeSymbol = 'USDC' } = params;
 
-  if (sentSymbol !== 'USDC' || estimatedFeeUsdc === null) {
+  if (sentSymbol !== nativeSymbol || estimatedFeeUsdc === null) {
     return { showTotal: false, total: null };
   }
 

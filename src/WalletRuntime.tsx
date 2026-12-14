@@ -3,6 +3,7 @@ import { ethers } from 'ethers';
 import {
   ArrowLeftRight,
   ArrowUpRight,
+  ChevronDown,
   Copy,
   Lock,
   QrCode,
@@ -13,6 +14,7 @@ import logoUrl from './assets/logo.webp';
 import {
   filterNonZeroAssetBalances,
   formatDisplayBalance,
+  formatUsd,
   getAssetDecimals,
   getAssetUsdValue,
 } from './features/balance/balance';
@@ -75,6 +77,7 @@ import { AccountMenu } from './components/dashboard/AccountMenu';
 import { HoldingsList } from './components/dashboard/HoldingsList';
 import { RecentActivityWidget } from './components/dashboard/RecentActivityWidget';
 import { BottomNavigation } from './components/layout/BottomNavigation';
+import { Sheet } from './components/ui/Sheet';
 import {
   ARC_CHAIN_ID,
   ARC_EXPLORER_API_URL,
@@ -826,7 +829,7 @@ function App({
   const handleScanPayload = (decodedValue: string): boolean => {
     const parsedPayload = parseScanPayload(decodedValue);
     if (!parsedPayload) {
-      throw new Error("This QR code isn't a valid ArcPay link");
+      throw new Error("This QR code isn't a valid UbiPay link");
     }
 
     const preset = parsedPayload.kind === 'request'
@@ -1045,7 +1048,7 @@ function App({
     // so the chunk-load -> decrypt handoff reads as one loading state
     // instead of flashing the PIN pad in between.
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#08090D] text-sm text-[#A1A1AA]">
+      <div className="flex min-h-screen items-center justify-center bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
         Loading secure wallet…
       </div>
     );
@@ -1055,15 +1058,9 @@ function App({
     return <PasscodePad mode="unlock" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
   }
 
-  if (appState === 'create-passcode') {
-    return <PasscodePad mode="create" error={passcodeError} onComplete={handlePasscodeComplete} />;
-  }
-
-  if (appState === 'confirm-passcode') {
-    return <PasscodePad mode="confirm" error={passcodeError} onComplete={handlePasscodeComplete} />;
-  }
-
-  // Mnemonic reveal screen - shown immediately after wallet creation
+  // Mnemonic reveal screen - shown immediately after wallet creation, BEFORE any PIN step.
+  // (UX-01: this branch must precede the create-passcode returns above it in render order,
+  // otherwise a newly created wallet skips its recovery phrase entirely.)
   if (showMnemonicReveal && pendingMnemonic) {
     return (
       <Suspense fallback={null}>
@@ -1075,6 +1072,14 @@ function App({
         />
       </Suspense>
     );
+  }
+
+  if (appState === 'create-passcode') {
+    return <PasscodePad mode="create" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
+  }
+
+  if (appState === 'confirm-passcode') {
+    return <PasscodePad mode="confirm" error={passcodeError} onComplete={handlePasscodeComplete} isBusy={isProcessing} />;
   }
 
   // No wallet - show create/import screen
@@ -1098,48 +1103,54 @@ function App({
   if (appState !== 'dashboard' && !wallet) return null;
 
   return (
-    <div className="min-h-screen bg-[#0D0C10] text-[#F2F0EC] px-4 pt-3 pb-28 sm:px-6 lg:px-8">
-      <div className="relative mx-auto flex max-w-md flex-col gap-3">
+    <div className="min-h-screen bg-[color:var(--ground)] text-[color:var(--ink)] px-4 pt-3 pb-32 sm:px-6 lg:px-8">
+      <a href="#wallet-main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[color:var(--accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[color:var(--accent-ink)]">
+        Skip to balance
+      </a>
+      <main id="wallet-main" tabIndex={-1} className="relative mx-auto flex max-w-md flex-col gap-3 outline-none lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-6">
         {/* Header */}
-        <header className="flex items-center justify-between py-1.5 px-2">
+        <header className="flex items-center justify-between py-1.5 px-2 lg:col-span-2">
           <div className="flex items-center gap-2.5">
             <img src={logoUrl} alt="UbiPay" width={36} height={36} className="h-9 w-9 object-contain" />
             <div className="flex flex-col leading-tight flex">
-              <span className="text-heading font-display font-bold text-[#F5F3FF] text-base sm:text-heading">UbiPay</span>
+              <span className="text-heading font-display font-bold text-[color:var(--ink)] text-base sm:text-heading">UbiPay</span>
               <button
                 type="button"
                 onClick={() => setShowAccountMenu((prev) => !prev)}
-                className="subhead text-[#71717A] hover:text-[#A1A1AA] transition-colors text-[11px] sm:text-xs truncate max-w-[120px]"
+                className="focus-ring subhead flex min-h-11 max-w-[160px] items-center gap-1 truncate text-left text-[11px] text-[color:var(--ink-2)] transition-colors hover:text-[color:var(--ink)] sm:text-xs"
                 aria-expanded={showAccountMenu}
                 aria-label="Select account"
               >
-                {accounts.find((a) => a.index === activeAccountIndex)?.label ?? 'Arc Network'}
+                <span className="truncate">{accounts.find((a) => a.index === activeAccountIndex)?.label ?? 'Account 1'}</span>
+                <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${showAccountMenu ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={copyAddress}
-              className="group flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#0F1115] px-3 py-1.5 transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]"
+              className="focus-ring group flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-[color:var(--surface)] px-3 py-1.5 transition-colors hover:border-[color:var(--accent)]/40 hover:bg-[color:var(--accent)]/[0.08]"
               aria-label="Copy wallet address"
             >
-              <span className="font-normal text-[11px] text-[#A1A1AA] transition-fast group-hover:text-[#F5F3FF]">
+              <span className="font-normal text-[11px] text-[color:var(--ink-2)] transition-fast group-hover:text-[color:var(--ink)]">
                 {address.slice(0, 6)}…{address.slice(-4)}
               </span>
-              <Copy key={copied ? 'pulse' : 'idle'} className={`h-3.5 w-3.5 text-[#71717A] transition-fast group-hover:text-[#A1A1AA] ${copied ? 'copy-pulse' : ''}`} />
+              <Copy key={copied ? 'pulse' : 'idle'} className={`h-3.5 w-3.5 text-[color:var(--ink-2)] transition-fast group-hover:text-[color:var(--ink-2)] ${copied ? 'copy-pulse' : ''}`} />
             </button>
             <button
+              type="button"
               onClick={handleLock}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.06] bg-[#0F1115] text-[#71717A] transition-fast hover:border-[#C2885B]/40 hover:text-[#F5F3FF]"
+              className="focus-ring flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-[color:var(--surface)] text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--ink)]"
               aria-label="Lock wallet"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
         {showAccountMenu ? (
-          <AccountMenu
+          <div className="lg:col-span-2"><AccountMenu
             menuRef={accountMenuRef}
             accounts={accounts}
             activeAccountIndex={activeAccountIndex}
@@ -1147,25 +1158,26 @@ function App({
             onClose={() => setShowAccountMenu(false)}
             onSwitchAccount={handleSwitchAccountClick}
             onAddAccount={() => void handleAddAccount()}
-          />
+          /></div>
         ) : null}
 
-        {/* Total Balance — hero block, no card container */}
+        <div className="flex min-w-0 flex-col gap-3">
+        {/* Total Balance — hero block, no card container. The amount is the
+            page's single <h1> (UX-20); the .arc handle is a signature line above it. */}
         <section className="px-2" aria-label="Total balance">
-          {/* .arc identity reveal — large serif handle when resolved */}
           <div className="mb-0 min-h-[0.75rem]">
             {arcIdentity ? (
-              <h1 className="arc-reveal text-display font-display font-medium text-[#F2F0EC] tabular-nums leading-[0.85] tracking-[-0.05em]">
+              <p className="arc-reveal text-display font-display font-medium text-[color:var(--ink)] leading-[0.85] tracking-[-0.05em]">
                 {arcIdentity}
-              </h1>
+              </p>
             ) : null}
           </div>
-          <div className="flex items-baseline justify-between gap-4 flex-wrap">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div>
-              <p className="subhead text-[#8A8187] mb-2">Total Balance</p>
-              <h2 className="balance-rise text-display font-display font-medium text-[#F2F0EC] tabular-nums leading-[0.9]">
-                ${totalPortfolioValue}
-              </h2>
+              <p className="subhead mb-2 text-[color:var(--ink-2)]">Total balance</p>
+              <h1 aria-label={`Total balance: ${formatUsd(Number(totalPortfolioValue.replace(/,/g, '')) || 0)}`} className="balance-rise text-display font-display font-medium tabular-nums leading-[0.9] text-[color:var(--ink)]">
+                {formatUsd(Number(totalPortfolioValue.replace(/,/g, '')) || 0)}
+              </h1>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <Suspense fallback={null}>
@@ -1185,11 +1197,12 @@ function App({
                 />
               </Suspense>
               <button
+                type="button"
                 onClick={() => void refreshWalletData(undefined, undefined, { force: true })}
-                className="group flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.06] bg-[#0F1115] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]"
-                aria-label="Refresh"
+                className="focus-ring group flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-[color:var(--surface)] transition-colors hover:border-[color:var(--accent)]/40 hover:bg-[color:var(--accent)]/[0.08]"
+                aria-label="Refresh balance"
               >
-                <RefreshCcw className="h-3.5 w-3.5 text-[#71717A] transition-fast group-hover:text-[#C2885B]" />
+                <RefreshCcw className="h-4 w-4 text-[color:var(--ink-2)] transition-colors group-hover:text-[color:var(--accent)]" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1208,13 +1221,13 @@ function App({
                 key={item.label}
                 type="button"
                 onClick={item.action}
-                className={`press-effect transition-all rounded-xl py-3 px-4 flex items-center justify-center gap-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D] ${
+                className={`focus-ring press-effect flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-medium ${
                   item.primary
-                    ? 'bg-[#C2885B] border-[#C2885B]'
-                    : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.06]'
+                    ? 'bg-[color:var(--accent)] text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)]'
+                    : 'border border-white/10 bg-[color:var(--surface)] text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--accent)]'
                 }`}
               >
-                <item.icon className="h-4 w-4" />
+                <item.icon className="h-4 w-4" aria-hidden="true" />
                 {item.label}
               </button>
             ))}
@@ -1222,15 +1235,20 @@ function App({
         </nav>
 
         <HoldingsList visibleAssets={visibleAssets} onSelectAsset={setSelectedAssetDetail} />
+        </div>
 
-        <RecentActivityWidget
-          transactions={transactions}
-          isHistoryLoading={isHistoryLoading}
-          onSeeAll={handleShowHistory}
-        />
+        <div className="min-w-0">
+          <RecentActivityWidget
+            transactions={transactions}
+            isHistoryLoading={isHistoryLoading}
+            onSeeAll={handleShowHistory}
+          />
+        </div>
 
-        {copied ? <p className="text-center text-[11px] font-medium text-[#C2885B]">Address copied</p> : null}
-      </div>
+        <p role="status" aria-live="polite" className="text-center text-[11px] font-medium text-[color:var(--accent)] lg:col-span-2">
+          {copied ? 'Address copied' : ''}
+        </p>
+      </main>
 
       <Suspense fallback={null}>
         {selectedAssetDetail ? (
@@ -1285,6 +1303,7 @@ function App({
           <ReceiveModal
             address={address}
             copied={copied}
+            networkName={activeChainConfig?.name}
             onCopyAddress={copyAddress}
             onClose={() => setShowReceive(false)}
           />
@@ -1361,24 +1380,16 @@ function App({
         ) : null}
 
         {showSwap ? (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D]/95 px-4">
-            <div className="w-full max-w-md rounded-xl surface-with-border p-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-semibold">Swap</h3>
-                <button onClick={() => setShowSwap(false)} className="text-sm text-[#A1A1AA]">Close</button>
-              </div>
-              <div className="mt-6 space-y-4">
-                <Swap
-                  provider={provider}
-                  wallet={wallet}
-                  assetBalances={assetBalances}
-                  tokenAssets={tokenAssets}
-                  onSwapSuccess={() => setShowSwap(false)}
-                  chainKey={activeChainKey}
-                />
-              </div>
-            </div>
-          </div>
+          <Sheet open onClose={() => setShowSwap(false)} title="Swap">
+            <Swap
+              provider={provider}
+              wallet={wallet}
+              assetBalances={assetBalances}
+              tokenAssets={tokenAssets}
+              onSwapSuccess={() => setShowSwap(false)}
+              chainKey={activeChainKey}
+            />
+          </Sheet>
         ) : null}
       </Suspense>
 

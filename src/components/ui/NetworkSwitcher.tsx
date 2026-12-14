@@ -64,35 +64,37 @@ export const NetworkSwitcher = ({ activeChainKey, onSwitch }: NetworkSwitcherPro
         aria-label="Switch network"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="group inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] py-1 pl-1.5 pr-3 transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+        className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] py-2 pl-2 pr-3 transition-colors hover:border-[color:var(--accent)]/40 hover:bg-[color:var(--accent)]/[0.08] focus-ring"
       >
         <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center">
           {activeLogo ? (
             <img
               src={activeLogo}
               alt=""
+              width={22}
+              height={22}
               className="h-[22px] w-[22px] rounded-full object-cover ring-1 ring-white/10"
             />
           ) : (
-            <Wallet className="h-4 w-4 text-[#71717A]" />
+            <Wallet className="h-4 w-4 text-[color:var(--ink-2)]" />
           )}
         </span>
-        <span className="text-xs font-medium text-[#A1A1AA] transition-fast group-hover:text-[#F5F3FF]">
+        <span className="text-xs font-medium text-[color:var(--ink-2)] transition-fast group-hover:text-[color:var(--ink)]">
           {activeChain?.shortName ?? 'Arc'}
         </span>
         <ChevronDown
-          className={`h-3 w-3 text-[#71717A] transition-fast ${open ? 'rotate-180' : ''}`}
+          className={`h-3 w-3 text-[color:var(--ink-2)] transition-fast ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
       {open && (
         <div
-          className="arc-reveal absolute right-0 z-50 mt-1.5 w-[188px] rounded-xl border border-white/[0.08] bg-[#0F1115] overflow-hidden surface-with-border"
+          className="arc-reveal absolute right-0 z-50 mt-1.5 w-[188px] rounded-[var(--radius-control)] border border-white/[0.08] bg-[color:var(--surface)] overflow-hidden surface-with-border"
           role="menu"
           aria-label="Network selector"
         >
           <div className="px-3 pt-2.5 pb-1.5">
-            <p className="subhead text-[#71717A]">Network</p>
+            <p className="subhead text-[color:var(--ink-2)]">Network</p>
           </div>
           <div className="pb-1">
             {getAllChains().map((chain) => {
@@ -109,7 +111,7 @@ export const NetworkSwitcher = ({ activeChainKey, onSwitch }: NetworkSwitcherPro
                     setOpen(false);
                   }}
                   className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-fast focus:outline-none focus-visible:bg-white/[0.06] ${
-                    isActive ? 'bg-[#C2885B]/[0.06]' : 'hover:bg-white/[0.04]'
+                    isActive ? 'bg-[color:var(--accent)]/[0.06]' : 'hover:bg-white/[0.04]'
                   }`}
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center">
@@ -117,30 +119,32 @@ export const NetworkSwitcher = ({ activeChainKey, onSwitch }: NetworkSwitcherPro
                       <img
                         src={logo}
                         alt=""
+                        width={28}
+                        height={28}
                         className={`h-7 w-7 rounded-full object-cover ${
-                          isActive ? 'ring-1 ring-[#C2885B]/60' : 'ring-1 ring-white/10'
+                          isActive ? 'ring-1 ring-[color:var(--accent)]/60' : 'ring-1 ring-white/10'
                         }`}
                       />
                     ) : (
                       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.04]">
-                        <Wallet className="h-3.5 w-3.5 text-[#71717A]" />
+                        <Wallet className="h-3.5 w-3.5 text-[color:var(--ink-2)]" />
                       </span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
                       className={`block truncate text-xs font-medium ${
-                        isActive ? 'text-[#F5F3FF]' : 'text-[#D4D0D2]'
+                        isActive ? 'text-[color:var(--ink)]' : 'text-[color:var(--ink-2)]'
                       }`}
                     >
                       {chain.name}
                     </span>
-                    <span className="block text-[10px] text-[#71717A] tabular-nums">
+                    <span className="block text-[10px] text-[color:var(--ink-2)] tabular-nums">
                       Chain ID: {chain.chainId}
                     </span>
                   </span>
                   {isActive && (
-                    <span className="text-[10px] font-medium text-[#C2885B]">Active</span>
+                    <span className="text-[10px] font-medium text-[color:var(--accent)]">Active</span>
                   )}
                 </button>
               );

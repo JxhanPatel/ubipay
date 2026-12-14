@@ -22,7 +22,7 @@ export const TokenIcon = memo(function TokenIcon({
       <span
         aria-hidden="true"
         style={dimension}
-        className={`flex shrink-0 items-center justify-center rounded-full border border-[#C2885B]/20 bg-[#C2885B]/[0.06] text-[11px] font-semibold text-[#C2885B] ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-full border border-[color:var(--accent)]/20 bg-[color:var(--accent)]/[0.06] text-[11px] font-semibold text-[color:var(--accent)] ${className}`}
       >
         {symbol.slice(0, 2).toUpperCase()}
       </span>

@@ -134,25 +134,25 @@ export const truncateAddress = (value: string) => {
     return normalized;
   }
 
-  return `${normalized.slice(0, 6)}...${normalized.slice(-4)}`;
+  return `${normalized.slice(0, 6)}…${normalized.slice(-4)}`;
 };
 
 export const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
   ok: {
-    label: 'Success',
-    className: 'border-emerald-700/40 bg-emerald-500/10 text-emerald-300',
+    label: 'Confirmed',
+    className: 'border-[color:var(--positive)]/40 bg-[color:var(--positive)]/10 text-[color:var(--positive)]',
   },
   error: {
     label: 'Failed',
-    className: 'border-red-700/40 bg-red-500/10 text-rose-500/70',
+    className: 'border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 text-[color:var(--negative)]',
   },
   pending: {
     label: 'Pending',
-    className: 'border-white/[0.06] bg-[#16171C] text-[#A1A1AA]',
+    className: 'border-white/10 bg-[color:var(--raised)] text-[color:var(--ink-2)]',
   },
   confirming: {
     label: 'Confirming',
-    className: 'border-amber-600/40 bg-amber-500/10 text-amber-300 animate-pulse',
+    className: 'border-[color:var(--accent)]/40 bg-[color:var(--accent)]/10 text-[color:var(--accent)]',
   },
 };
 

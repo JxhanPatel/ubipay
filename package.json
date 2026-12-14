@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "build:analyze": "tsc -b && vite build --manifest",
     "budget:bundle": "npm run build:analyze && node scripts/check-bundle-budget.mjs",
+    "check:contrast": "node scripts/check-contrast.mjs",
     "preview": "vite preview",
     "test": "vitest run --config .config/vitest.config.ts",
     "test:watch": "vitest --config .config/vitest.config.ts",

@@ -24,7 +24,7 @@ export const AccountMenu = memo(function AccountMenu({
   return (
     <div ref={menuRef} className="relative">
       <div
-        className="absolute z-50 mt-1 w-full max-w-sm rounded-xl border border-white/[0.08] bg-[#0F1115] overflow-hidden surface-with-border"
+        className="absolute z-50 mt-1 w-full max-w-sm rounded-[var(--radius-control)] border border-white/[0.08] bg-[color:var(--surface)] overflow-hidden surface-with-border"
         role="menu"
         aria-label="Account selector"
         onKeyDown={(e) => {
@@ -32,7 +32,7 @@ export const AccountMenu = memo(function AccountMenu({
         }}
       >
         <div className="px-4 py-3">
-          <p className="subhead text-[#71717A]">Account</p>
+          <p className="subhead text-[color:var(--ink-2)]">Account</p>
         </div>
         <div className="py-1">
           {accounts.map((account) => {
@@ -55,19 +55,19 @@ export const AccountMenu = memo(function AccountMenu({
                   }
                 }}
                 className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-fast ${
-                  isActive ? 'bg-[#C2885B]/[0.06]' : 'hover:bg-white/[0.04]'
+                  isActive ? 'bg-[color:var(--accent)]/[0.06]' : 'hover:bg-white/[0.04]'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-medium text-[#F5F3FF]">{account.label}</p>
+                    <p className="truncate text-sm font-medium text-[color:var(--ink)]">{account.label}</p>
                     {isActive ? (
-                      <span className="rounded-full bg-[#C2885B]/[0.1] px-2 py-0.5 text-xs font-medium text-[#C2885B]">
+                      <span className="rounded-full bg-[color:var(--accent)]/[0.1] px-2 py-0.5 text-xs font-medium text-[color:var(--accent)]">
                         Active
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-[#71717A] tabular-nums">
+                  <p className="mt-0.5 truncate text-xs text-[color:var(--ink-2)] tabular-nums">
                     {account.address.slice(0, 6)}…{account.address.slice(-4)}
                   </p>
                 </div>
@@ -83,7 +83,7 @@ export const AccountMenu = memo(function AccountMenu({
               onAddAccount();
             }}
             disabled={!hasSessionSeed}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-[#C2885B] transition-fast hover:bg-[#C2885B]/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center gap-2 rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-medium text-[color:var(--accent)] transition-fast hover:bg-[color:var(--accent)]/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
             Add Account

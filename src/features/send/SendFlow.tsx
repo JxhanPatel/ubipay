@@ -389,6 +389,13 @@ export function SendFlow({
       }}
       onClearAmountError={() => setSendAmountError('')}
       onReview={() => void handleSendReview()}
+      onBack={() => {
+        gasEstimateGenerationRef.current += 1;
+        setSendReview(false);
+        setGasFeeEstimate(null);
+        setGasFeeEstimateError(null);
+        setIsEstimatingGasFee(false);
+      }}
       onSend={handleSend}
     />
   );

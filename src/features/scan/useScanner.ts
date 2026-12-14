@@ -16,6 +16,8 @@ const READINESS_TIMEOUT_MS = 10_000;
 export function useScanner({ active, onDecode }: UseScannerOptions) {
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [scannerSuccess, setScannerSuccess] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const loopTimerRef = useRef<number | null>(null);
@@ -62,7 +64,20 @@ export function useScanner({ active, onDecode }: UseScannerOptions) {
     if (resetSuccess) {
       setScannerSuccess(false);
     }
+    setTorchOn(false);
   }, [stopResources]);
+
+  const toggleTorch = useCallback(async () => {
+    const track = streamRef.current?.getTracks()[0];
+    if (!track) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] });
+      setTorchOn(next);
+    } catch {
+      // Torch can fail on some devices/browsers — scanning continues without it.
+    }
+  }, [torchOn]);
 
   const start = useCallback(async () => {
     if (startingRef.current || !videoRef.current) return;
@@ -91,6 +106,9 @@ export function useScanner({ active, onDecode }: UseScannerOptions) {
         return;
       }
       streamRef.current = stream;
+      const videoTrack = stream.getTracks()[0];
+      const caps = (videoTrack?.getCapabilities?.() ?? {}) as { torch?: boolean };
+      setTorchSupported(Boolean(caps.torch));
 
       const video = videoRef.current;
       if (!video) {
@@ -210,5 +228,8 @@ export function useScanner({ active, onDecode }: UseScannerOptions) {
     videoRef,
     restart: start,
     stop,
+    torchSupported,
+    torchOn,
+    toggleTorch,
   };
 }

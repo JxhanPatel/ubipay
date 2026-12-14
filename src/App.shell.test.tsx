@@ -13,10 +13,10 @@ describe('App lightweight shell', () => {
 
   it('shows setup without loading the wallet runtime when no wallet exists', async () => {
     render(<App />);
-    expect(await screen.findByText('Create New Wallet')).toBeInTheDocument();
+    expect(await screen.findByText('Create new wallet')).toBeInTheDocument();
     expect(screen.queryByText('wallet-runtime-loaded')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Create New Wallet'));
+    fireEvent.click(screen.getByText('Create new wallet'));
     expect(await screen.findByText('wallet-runtime-loaded')).toBeInTheDocument();
   });
 

@@ -24,21 +24,21 @@ export const MnemonicReveal = memo(function MnemonicReveal({
   };
 
   return (
-    <div className="min-h-screen bg-[#08090D] text-[#F5F3FF] flex items-center justify-center px-4 py-10">
-      <div className="relative w-full max-w-md rounded-xl surface-with-border p-8">
+    <div className="min-h-screen bg-[color:var(--ground)] text-[color:var(--ink)] flex items-center justify-center px-4 py-10">
+      <div className="relative w-full max-w-md rounded-[var(--radius-control)] surface-with-border p-8">
         <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C2885B]/[0.10]">
-            <Wallet className="h-5 w-5 text-[#C2885B]" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[color:var(--accent)]/[0.10]">
+            <Wallet className="h-5 w-5 text-[color:var(--accent)]" />
           </div>
           <div>
-            <p className="subhead text-[#71717A]">Backup</p>
-            <h1 className="text-heading font-display font-bold text-[#F5F3FF]">Save your recovery phrase</h1>
+            <p className="subhead text-[color:var(--ink-2)]">Backup</p>
+            <h1 className="text-heading font-display font-bold text-[color:var(--ink)]">Save your recovery phrase</h1>
           </div>
         </div>
 
         <div className="space-y-6">
           <div className="space-y-4">
-            <p className="text-small text-[#71717A]">
+            <p className="text-small text-[color:var(--ink-2)]">
               This is your 12-word recovery phrase. Write it down and store it securely. This is the only way to recover your wallet if you lose access to this device.
             </p>
 
@@ -46,9 +46,9 @@ export const MnemonicReveal = memo(function MnemonicReveal({
               {mnemonicWords.map((word, index) => (
                 <div
                   key={index}
-                  className="flex items-baseline gap-2.5 text-sm text-[#F5F3FF]"
+                  className="flex items-baseline gap-2.5 text-sm text-[color:var(--ink)]"
                 >
-                  <span className="text-sm text-[#555] font-medium tabular-nums w-4 shrink-0">{index + 1}</span>
+                  <span className="text-sm text-[color:var(--ink-3)] font-medium tabular-nums w-4 shrink-0">{index + 1}</span>
                   <span className="font-medium">{word}</span>
                 </div>
               ))}
@@ -58,10 +58,10 @@ export const MnemonicReveal = memo(function MnemonicReveal({
               <button
                 type="button"
                 onClick={copyMnemonic}
-                className="flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-2 text-sm text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]"
+                className="focus-ring flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] px-4 py-2 text-sm text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--accent)]"
               >
-                <Copy className="h-4 w-4" />
-                {copiedPhrase ? 'Copied!' : 'Copy phrase'}
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                {copiedPhrase ? 'Copied' : 'Copy phrase'}
               </button>
             </div>
           </div>
@@ -73,9 +73,9 @@ export const MnemonicReveal = memo(function MnemonicReveal({
                 id="confirmMnemonic"
                 checked={hasConfirmedMnemonicSave}
                 onChange={(e) => onConfirmChange(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-white/[0.08] bg-[#08090D] text-[#C2885B] focus:ring-[#C2885B] focus:ring-offset-0"
+                className="mt-1 h-4 w-4 rounded border-white/[0.08] bg-[color:var(--ground)] text-[color:var(--accent)] focus:ring-[color:var(--accent)] focus:ring-offset-0"
               />
-              <label htmlFor="confirmMnemonic" className="text-small text-[#71717A]">
+              <label htmlFor="confirmMnemonic" className="text-small text-[color:var(--ink-2)]">
                 I have saved my recovery phrase somewhere safe.
               </label>
             </div>
@@ -84,7 +84,7 @@ export const MnemonicReveal = memo(function MnemonicReveal({
               type="button"
               onClick={onContinue}
               disabled={!hasConfirmedMnemonicSave}
-              className="press-effect w-full flex items-center justify-center gap-2 rounded-[14px] bg-[#C2885B] px-4 py-3.5 font-medium text-white transition-normal hover:bg-[#C27750] disabled:opacity-70"
+              className="focus-ring press-effect flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--accent)] px-4 py-3.5 font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)] disabled:opacity-50"
             >
               Continue
             </button>

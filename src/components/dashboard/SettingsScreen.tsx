@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ChevronRight, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import type { AccountMeta } from '../../features/accounts/accounts';
 
@@ -39,8 +39,14 @@ export const SettingsScreen = memo(function SettingsScreen({
   const [confirmAccountRemoval, setConfirmAccountRemoval] = useState(false);
   const [removalTargetIndex, setRemovalTargetIndex] = useState<number | null>(null);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[5] overflow-y-auto bg-[color:var(--contact-ground)] pb-28">
+    <div className="fixed inset-0 z-[5] overflow-y-auto bg-[color:var(--ground)] pb-28">
       <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -48,11 +54,11 @@ export const SettingsScreen = memo(function SettingsScreen({
               type="button"
               onClick={onClose}
               aria-label="Close settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--contact-ink-2)] transition-fast hover:bg-[color:var(--contact-surface)] hover:text-[color:var(--contact-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-2)] transition-fast hover:bg-[color:var(--surface)] hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <h1 className="text-[20px] font-medium leading-tight text-[color:var(--contact-ink)]">
+            <h1 className="text-[20px] font-medium leading-tight text-[color:var(--ink)]">
               Settings
             </h1>
           </div>
@@ -62,14 +68,14 @@ export const SettingsScreen = memo(function SettingsScreen({
           <button
             type="button"
             onClick={onOpenContacts}
-            className="flex w-full items-center justify-between rounded-[16px] bg-[color:var(--contact-surface)] px-4 py-3.5 text-left text-[color:var(--contact-ink)] transition-fast hover:bg-[color:var(--contact-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)]"
+            className="flex w-full items-center justify-between rounded-[var(--radius-card)] bg-[color:var(--surface)] px-4 py-3.5 text-left text-[color:var(--ink)] transition-fast hover:bg-[color:var(--raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
           >
             <span className="text-[15px] font-medium">Manage Contacts</span>
-            <ChevronRight className="h-4 w-4 text-[color:var(--contact-ink-2)]" />
+            <ChevronRight className="h-4 w-4 text-[color:var(--ink-2)]" />
           </button>
 
           <div className="flex flex-col gap-3">
-            <p className="px-1 text-[13px] font-medium text-[color:var(--contact-ink-2)]">Accounts</p>
+            <p className="px-1 text-[13px] font-medium text-[color:var(--ink-2)]">Accounts</p>
             <div className="flex flex-col gap-2">
               {accounts.map((account) => {
                 const isActive = account.index === activeAccountIndex;
@@ -80,15 +86,18 @@ export const SettingsScreen = memo(function SettingsScreen({
                 return (
                   <div
                     key={account.index}
-                    className="rounded-[16px] border border-white/[0.06] bg-[color:var(--contact-surface)] p-3"
+                    className="rounded-[var(--radius-card)] border border-white/[0.06] bg-[color:var(--surface)] p-3"
                   >
                     {isEditing ? (
                       <div className="flex items-center gap-2">
                         <input
+                          aria-label="Account name"
+                          name="accountName"
+                          autoComplete="off"
+                          spellCheck={false}
                           value={editingAccountLabel}
                           onChange={(e) => setEditingAccountLabel(e.target.value.slice(0, 40))}
-                          className="flex-1 rounded-lg border border-white/[0.06] bg-[color:var(--contact-ground)] px-2 py-1.5 text-sm text-[color:var(--contact-ink)] outline-none"
-                          autoFocus
+                          className="min-h-11 min-w-0 flex-1 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--ground)] px-3 py-1.5 text-sm text-[color:var(--ink)] outline-none transition-colors focus-visible:border-[color:var(--accent)]/50 focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
                         />
                         <button
                           type="button"
@@ -97,7 +106,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                             setEditingAccountIndex(null);
                             setEditingAccountLabel('');
                           }}
-                          className="rounded-lg bg-[color:var(--contact-accent)] px-2.5 py-1.5 text-xs font-medium text-white"
+                          className="rounded-lg bg-[color:var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white"
                         >
                           Save
                         </button>
@@ -107,7 +116,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                             setEditingAccountIndex(null);
                             setEditingAccountLabel('');
                           }}
-                          className="text-xs text-[color:var(--contact-ink-2)]"
+                          className="text-xs text-[color:var(--ink-2)]"
                         >
                           Cancel
                         </button>
@@ -116,15 +125,15 @@ export const SettingsScreen = memo(function SettingsScreen({
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="truncate text-sm font-medium text-[color:var(--contact-ink)]">{account.label}</p>
+                            <p className="truncate text-sm font-medium text-[color:var(--ink)]">{account.label}</p>
                             {isActive ? (
-                              <span className="rounded-full bg-[color:var(--contact-accent)]/20 px-2 py-0.5 text-[10px] font-medium text-[color:var(--contact-accent)]">
+                              <span className="rounded-full bg-[color:var(--accent)]/20 px-2 py-0.5 text-[10px] font-medium text-[color:var(--accent)]">
                                 Active
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-[color:var(--contact-ink-2)] tabular-nums">
-                            {account.address.slice(0, 6)}...{account.address.slice(-4)}
+                          <p className="mt-0.5 truncate text-xs text-[color:var(--ink-2)] tabular-nums">
+                            {account.address.slice(0, 6)}…{account.address.slice(-4)}
                           </p>
                         </div>
                         <div className="flex items-center gap-1">
@@ -132,7 +141,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                             <button
                               type="button"
                               onClick={() => onSwitchAccount(account.index)}
-                              className="rounded-lg border border-white/[0.06] bg-[color:var(--contact-ground)] px-2 py-1 text-[11px] text-[color:var(--contact-ink)] transition hover:border-[color:var(--contact-accent)]/40"
+                              className="focus-ring min-h-9 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--ground)] px-3 py-1 text-[11px] text-[color:var(--ink)] transition hover:border-[color:var(--accent)]/40"
                             >
                               Switch
                             </button>
@@ -143,7 +152,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                               setEditingAccountIndex(account.index);
                               setEditingAccountLabel(account.label);
                             }}
-                            className="rounded-lg border border-white/[0.06] bg-[color:var(--contact-ground)] px-2 py-1 text-[11px] text-[color:var(--contact-ink-2)] transition hover:text-[color:var(--contact-ink)]"
+                            className="focus-ring min-h-9 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--ground)] px-3 py-1 text-[11px] text-[color:var(--ink-2)] transition hover:text-[color:var(--ink)]"
                           >
                             Rename
                           </button>
@@ -157,7 +166,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                                     setConfirmAccountRemoval(false);
                                     setRemovalTargetIndex(null);
                                   }}
-                                  className="rounded-lg bg-red-500 px-2 py-1 text-[11px] text-white"
+                                  className="rounded-lg bg-[color:var(--negative)] px-3 py-1 min-h-9 text-[11px] font-semibold text-[color:var(--accent-ink)]"
                                 >
                                   Confirm
                                 </button>
@@ -167,7 +176,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                                     setConfirmAccountRemoval(false);
                                     setRemovalTargetIndex(null);
                                   }}
-                                  className="text-[11px] text-[color:var(--contact-ink-2)]"
+                                  className="text-[11px] text-[color:var(--ink-2)]"
                                 >
                                   Cancel
                                 </button>
@@ -179,7 +188,7 @@ export const SettingsScreen = memo(function SettingsScreen({
                                   setConfirmAccountRemoval(true);
                                   setRemovalTargetIndex(account.index);
                                 }}
-                                className="rounded-lg border border-white/[0.06] bg-[color:var(--contact-ground)] px-2 py-1 text-[11px] text-[color:var(--contact-ink-2)] transition hover:border-red-500/50 hover:text-red-300"
+                                className="focus-ring min-h-9 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--ground)] px-3 py-1 text-[11px] text-[color:var(--ink-2)] transition hover:border-[color:var(--negative)]/60 hover:text-[color:var(--negative)]"
                               >
                                 Remove
                               </button>
@@ -194,7 +203,7 @@ export const SettingsScreen = memo(function SettingsScreen({
             </div>
 
             {!hasSessionSeed && addAccountHint ? (
-              <p className="rounded-[16px] border border-white/[0.06] bg-[color:var(--contact-surface)] px-3 py-2 text-xs text-[color:var(--contact-ink-2)]">
+              <p className="rounded-[var(--radius-card)] border border-white/[0.06] bg-[color:var(--surface)] px-3 py-2 text-xs text-[color:var(--ink-2)]">
                 {addAccountHint}
               </p>
             ) : null}
@@ -203,7 +212,7 @@ export const SettingsScreen = memo(function SettingsScreen({
               type="button"
               onClick={onAddAccount}
               disabled={!hasSessionSeed || isAddingAccount}
-              className="press-effect flex w-full items-center justify-center gap-2 rounded-full border border-[color:var(--contact-accent)]/20 bg-[color:var(--contact-accent)]/[0.06] px-4 py-2.5 text-sm font-medium text-[color:var(--contact-accent)] transition-normal hover:border-[color:var(--contact-accent)]/40 hover:bg-[color:var(--contact-accent)]/[0.10] disabled:cursor-not-allowed disabled:opacity-50"
+              className="press-effect flex w-full items-center justify-center gap-2 rounded-full border border-[color:var(--accent)]/20 bg-[color:var(--accent)]/[0.06] px-4 py-2.5 text-sm font-medium text-[color:var(--accent)] transition-normal hover:border-[color:var(--accent)]/40 hover:bg-[color:var(--accent)]/[0.10] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAddingAccount ? (
                 <>
@@ -219,23 +228,23 @@ export const SettingsScreen = memo(function SettingsScreen({
             </button>
 
             {addAccountError ? (
-              <p className="text-xs text-rose-500/70">{addAccountError}</p>
+              <p className="text-xs text-[color:var(--negative)]">{addAccountError}</p>
             ) : null}
           </div>
 
           <div className="flex flex-col gap-3">
-            <p className="px-1 text-[13px] font-medium text-rose-500/80">Danger zone</p>
+            <p className="px-1 text-[13px] font-medium text-[color:var(--negative)]">Danger zone</p>
             {!confirmRemoval ? (
               <button
                 onClick={() => setConfirmRemoval(true)}
-                className="w-full flex items-center justify-center gap-2 rounded-[16px] border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300 transition hover:bg-red-500/20"
+                className="w-full flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 px-4 py-3 min-h-12 text-sm font-medium text-[color:var(--negative)] transition-colors hover:bg-[color:var(--negative)]/20"
               >
                 <Trash2 className="h-4 w-4" />
                 Remove wallet from this device
               </button>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="rounded-[16px] border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">
+                <div className="rounded-[var(--radius-card)] border border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 p-4 text-sm text-[color:var(--negative)]">
                   <div className="flex items-center gap-2 mb-2">
                     <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                     <strong>Warning:</strong>
@@ -251,13 +260,13 @@ export const SettingsScreen = memo(function SettingsScreen({
                       setConfirmRemoval(false);
                       onRemoveWallet();
                     }}
-                    className="flex-1 rounded-[16px] bg-red-500 px-4 py-3 text-sm font-medium text-white transition hover:bg-red-600"
+                    className="flex-1 rounded-[var(--radius-card)] bg-[color:var(--negative)] px-4 py-3 min-h-12 text-sm font-medium text-[color:var(--accent-ink)] transition-colors hover:opacity-90"
                   >
                     Yes, remove wallet
                   </button>
                   <button
                     onClick={() => setConfirmRemoval(false)}
-                    className="flex-1 rounded-[16px] border border-white/[0.06] bg-[color:var(--contact-surface)] px-4 py-3 text-sm font-medium text-[color:var(--contact-ink)] transition hover:border-[color:var(--contact-accent)]/40"
+                    className="flex-1 rounded-[var(--radius-card)] border border-white/[0.06] bg-[color:var(--surface)] px-4 py-3 text-sm font-medium text-[color:var(--ink)] transition hover:border-[color:var(--accent)]/40"
                   >
                     Cancel
                   </button>

@@ -48,7 +48,13 @@ export type TransactionHistoryItem = {
 export type SendableAssetEntry = AssetBalance;
 
 const numberFormatCache = new Map<number, Intl.NumberFormat>();
-const timestampFormatter = new Intl.DateTimeFormat('en-US', {
+let usdFormatter: Intl.NumberFormat | null = null;
+/** Locale-aware USD formatting (UX-21) — replaces hard-coded `$` + en-US strings. */
+export const formatUsd = (value: number): string => {
+  usdFormatter ??= new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
+  return usdFormatter.format(value);
+};
+const timestampFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
   hour: 'numeric',
@@ -59,7 +65,7 @@ const amountPatternCache = new Map<number, RegExp>();
 const getNumberFormat = (fractionDigits: number): Intl.NumberFormat => {
   const cached = numberFormatCache.get(fractionDigits);
   if (cached) return cached;
-  const formatter = new Intl.NumberFormat('en-US', {
+  const formatter = new Intl.NumberFormat(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: fractionDigits,
   });

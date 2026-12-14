@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Users, ScanLine, Settings } from 'lucide-react';
+import { ScanLine, Settings, Users } from 'lucide-react';
 
 type BottomNavigationProps = {
   showContacts: boolean;
@@ -18,36 +18,51 @@ export const BottomNavigation = memo(function BottomNavigation({
   showSettings,
   setShowSettings,
 }: BottomNavigationProps) {
+  const itemClass = (active: boolean) =>
+    `focus-ring group flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-[var(--radius-control)] px-3 py-1.5 transition-colors hover:bg-white/[0.04] ${active ? 'text-[color:var(--ink)]' : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'}`;
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-10 pt-2 bg-[#08090D]/95">
-      <div className="relative mx-auto flex h-[72px] max-w-md items-center justify-around">
-        {/* Left: Contacts */}
+    <nav
+      aria-label="Primary"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-white/5 bg-[color:var(--ground)]/95"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="relative mx-auto flex h-[76px] max-w-md items-center justify-around lg:max-w-6xl">
         <button
+          type="button"
           onClick={() => setShowContacts(!showContacts)}
-          className="group flex h-11 w-11 items-center justify-center rounded-full transition-fast hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+          className={itemClass(showContacts)}
           aria-label="Contacts"
           aria-pressed={showContacts}
+          aria-expanded={showContacts}
         >
-          <Users className={`h-5 w-5 transition-fast group-hover:text-[#A1A1AA] ${showContacts ? 'text-[#F2F0EC]' : 'text-[#71717A]'}`} />
+          <Users className="h-5 w-5" aria-hidden="true" />
+          <span className="text-[11px] font-medium leading-none">Contacts</span>
         </button>
 
-        {/* Center: Scan — primary action, filled copper accent for distinction */}
         <button
+          type="button"
           onClick={() => setShowScanner(true)}
-          className="group flex h-14 w-14 items-center justify-center rounded-full bg-[#C2885B] shadow-none transition-fast hover:bg-[#C27750] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D] press-effect"
+          className="focus-ring group flex min-h-11 flex-col items-center justify-center gap-1 px-3 py-1"
           aria-label="Scan QR code"
+          aria-haspopup="dialog"
+          aria-pressed={showScanner}
         >
-          <ScanLine className="h-6 w-6 text-white transition-fast" strokeWidth={2} />
+          <span className="press-effect flex h-11 w-11 items-center justify-center rounded-full bg-[color:var(--accent)] transition-colors group-hover:bg-[color:var(--accent-hover)]">
+            <ScanLine className="h-6 w-6 text-[color:var(--accent-ink)]" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className="text-[11px] font-medium leading-none text-[color:var(--ink-2)]">Scan</span>
         </button>
 
-        {/* Right: Settings */}
         <button
+          type="button"
           onClick={() => setShowSettings(!showSettings)}
-          className="group flex h-11 w-11 items-center justify-center rounded-full transition-fast hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+          className={itemClass(showSettings)}
           aria-label="Settings"
           aria-pressed={showSettings}
+          aria-expanded={showSettings}
         >
-          <Settings className={`h-5 w-5 transition-fast group-hover:text-[#A1A1AA] ${showSettings ? 'text-[#F2F0EC]' : 'text-[#71717A]'}`} />
+          <Settings className="h-5 w-5" aria-hidden="true" />
+          <span className="text-[11px] font-medium leading-none">Settings</span>
         </button>
       </div>
     </nav>

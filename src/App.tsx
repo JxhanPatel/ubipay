@@ -20,7 +20,7 @@ const hasStoredWallet = (): boolean => {
 };
 
 const RuntimeFallback = () => (
-  <div className="flex min-h-screen items-center justify-center bg-[#08090D] text-sm text-[#A1A1AA]">
+  <div className="flex min-h-screen items-center justify-center bg-[color:var(--ground)] text-sm text-[color:var(--ink-2)]">
     Loading secure wallet…
   </div>
 );
@@ -38,12 +38,12 @@ class RuntimeErrorBoundary extends Component<
   render() {
     if (this.state.failed) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#08090D] px-4 text-center">
-          <p className="text-sm text-[#F2F0EC]">The wallet could not be loaded.</p>
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[color:var(--ground)] px-4 text-center">
+          <p className="text-sm text-[color:var(--ink)]">The wallet could not be loaded.</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-full border border-white/10 px-4 py-2 text-sm text-[#F2F0EC]"
+            className="rounded-full border border-white/10 px-4 py-2 text-sm text-[color:var(--ink)]"
           >
             Retry
           </button>

@@ -1,53 +1,69 @@
-import { Copy, CheckCircle2, QrCode } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Copy, Share2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import logoForQrUrl from '../../assets/logo-for-qr.webp';
+import { Sheet } from '../ui/Sheet';
 
 type ReceiveModalProps = {
   address: string;
   copied: boolean;
+  networkName?: string;
   onCopyAddress: () => void;
   onClose: () => void;
 };
 
 export const ReceiveModal = ({
-  address,
-  copied,
-  onCopyAddress,
-  onClose,
+  address, copied, networkName, onCopyAddress, onClose,
 }: ReceiveModalProps) => {
+  const [shared, setShared] = useState(false);
+
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'UbiPay address', text: address });
+      } else {
+        await navigator.clipboard.writeText(address);
+        setShared(true);
+        window.setTimeout(() => setShared(false), 1300);
+      }
+    } catch {
+      // User dismissed the share sheet or clipboard is unavailable — address stays visible.
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D] px-4">
-      <div className="relative w-full max-w-md rounded-xl surface-with-border p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-semibold text-[#F5F3FF]">Receive</h3>
-          <button onClick={onClose} className="text-sm text-[#71717A]">Close</button>
+    <Sheet open onClose={onClose} title="Receive" description={networkName ? `Scan to pay this address on ${networkName}` : undefined}>
+      <div className="flex flex-col items-center gap-4">
+        {/* Dark modules on white: the reliable print/camera orientation (UX-22).
+            No centre logo — it costs scan reliability. */}
+        <div className="rounded-[var(--radius-card)] bg-white p-4">
+          <QRCodeSVG value={address} size={200} includeMargin bgColor="#FFFFFF" fgColor="#0D0C10" />
         </div>
-        <div className="mt-6 flex flex-col items-center gap-4">
-          <div className="relative rounded-xl border border-white/[0.06] bg-[#0F1115] p-4">
-            <QRCodeSVG value={address} size={180} includeMargin bgColor="#161616" fgColor="#FAFAFA" />
-            <img
-              src={logoForQrUrl}
-              alt=""
-              width={32}
-              height={32}
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-8 w-8 pointer-events-none"
-            />
-          </div>
-          <p className="break-all text-center text-small text-[#71717A]">{address}</p>
+        <p className="break-all text-center text-sm text-[color:var(--ink-2)]" translate="no">{address}</p>
+        <p className="sr-only" role="status" aria-live="polite">{copied ? 'Address copied' : ''}</p>
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={onCopyAddress}
-            className="press-effect flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F1115] px-4 py-2 text-sm text-[#F5F3FF] transition-fast hover:border-[#C2885B]/40 hover:bg-[#C2885B]/[0.08]"
+            className="focus-ring press-effect flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] px-4 py-2 text-sm text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--accent)]"
           >
             {copied ? (
-              <CheckCircle2 className="h-4 w-4 text-[#3D7A5F] copy-pulse" />
+              <CheckCircle2 className="copy-pulse h-4 w-4 text-[color:var(--positive)]" aria-hidden="true" />
             ) : (
-              <Copy className="h-4 w-4" />
+              <Copy className="h-4 w-4" aria-hidden="true" />
             )}
             {copied ? 'Copied' : 'Copy address'}
           </button>
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="focus-ring press-effect flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] px-4 py-2 text-sm text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--accent)]"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            {shared ? 'Link copied' : 'Share'}
+          </button>
         </div>
       </div>
-    </div>
+    </Sheet>
   );
 };
 

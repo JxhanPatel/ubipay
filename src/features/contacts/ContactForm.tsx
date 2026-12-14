@@ -41,7 +41,7 @@ export const ContactForm = memo(function ContactForm({
   return (
     <div className="flex flex-col gap-5">
       <label className="block">
-        <span className="mb-2 block text-[13px] font-medium text-[color:var(--contact-ink-2)]">
+        <span className="mb-2 block text-[13px] font-medium text-[color:var(--ink-2)]">
           Wallet address
         </span>
         <input
@@ -52,20 +52,20 @@ export const ContactForm = memo(function ContactForm({
           spellCheck={false}
           autoComplete="off"
           autoFocus
-          className="w-full rounded-[12px] bg-[color:var(--contact-raised)] px-3.5 text-[16px] text-[color:var(--contact-ink)] outline-none placeholder:text-[color:var(--contact-ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-surface)]"
+          className="w-full rounded-[12px] bg-[color:var(--raised)] px-3.5 text-[16px] text-[color:var(--ink)] outline-none placeholder:text-[color:var(--ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface)]"
           style={{ height: 48 }}
         />
         <span className="mt-2 block min-h-[16px] text-[12px]">
           {isResolving ? (
-            <span className="text-[color:var(--contact-ink-2)]">Resolving {input.trim()}…</span>
+            <span className="text-[color:var(--ink-2)]">Resolving {input.trim()}…</span>
           ) : error ? (
-            <span className="text-[color:var(--contact-negative)]">{error}</span>
+            <span className="text-[color:var(--negative)]">{error}</span>
           ) : showMissing ? (
-            <span className="text-[color:var(--contact-negative)]">
+            <span className="text-[color:var(--negative)]">
               Enter a 0x address or a name ending in .arc.
             </span>
           ) : (
-            <span className="text-[color:var(--contact-ink-3)]">
+            <span className="text-[color:var(--ink-3)]">
               We&apos;ll check the checksum and resolve any .arc name.
             </span>
           )}
@@ -73,15 +73,18 @@ export const ContactForm = memo(function ContactForm({
       </label>
 
       <label className="block">
-        <span className="mb-2 flex items-baseline gap-1.5 text-[13px] font-medium text-[color:var(--contact-ink-2)]">
+        <span className="mb-2 flex items-baseline gap-1.5 text-[13px] font-medium text-[color:var(--ink-2)]">
           Name
-          <span className="text-[12px] font-normal text-[color:var(--contact-ink-3)]">optional</span>
+          <span className="text-[12px] font-normal text-[color:var(--ink-3)]">optional</span>
         </span>
         <input
+          name="contactLabel"
+          autoComplete="off"
+          spellCheck={false}
           value={label}
           onChange={(event) => onChangeLabel(event.target.value.slice(0, 40))}
           placeholder="e.g. Barney Stinson"
-          className="w-full rounded-[12px] bg-[color:var(--contact-surface)] px-3.5 text-[15px] text-[color:var(--contact-ink)] outline-none placeholder:text-[color:var(--contact-ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-surface)]"
+          className="w-full rounded-[12px] bg-[color:var(--surface)] px-3.5 text-[15px] text-[color:var(--ink)] outline-none placeholder:text-[color:var(--ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface)]"
           style={{ height: 44 }}
         />
       </label>
@@ -91,7 +94,7 @@ export const ContactForm = memo(function ContactForm({
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="press-effect rounded-full bg-[color:var(--contact-ink)] px-5 text-[14px] font-medium text-[color:var(--contact-ground)] transition-normal hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="press-effect rounded-full bg-[color:var(--ink)] px-5 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           style={{ height: 40 }}
         >
           {isResolving ? 'Resolving…' : submitLabel}
@@ -100,7 +103,7 @@ export const ContactForm = memo(function ContactForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-full px-4 text-[14px] text-[color:var(--contact-ink-2)] transition-fast hover:text-[color:var(--contact-ink)]"
+            className="rounded-full px-4 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
             style={{ height: 40 }}
           >
             Cancel

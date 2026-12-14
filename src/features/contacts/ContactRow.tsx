@@ -25,8 +25,8 @@ export const ContactRow = memo(function ContactRow({
   const displayName = hasLabel ? label : shortenAddress(contact.address);
 
   const surface = selected
-    ? 'bg-[color:var(--contact-raised)]'
-    : 'bg-[color:var(--contact-surface)] hover:bg-[color:var(--contact-raised)]';
+    ? 'bg-[color:var(--raised)]'
+    : 'bg-[color:var(--surface)] hover:bg-[color:var(--raised)]';
 
   if (compact) {
     return (
@@ -38,10 +38,10 @@ export const ContactRow = memo(function ContactRow({
       >
         <ContactAvatar contact={contact} size={36} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-medium text-[color:var(--contact-ink)]">
+          <span className="block truncate text-[15px] font-medium text-[color:var(--ink)]">
             {displayName}
           </span>
-          <span className="block truncate text-[12px] tabular-nums text-[color:var(--contact-ink-2)]">
+          <span className="block truncate text-[12px] tabular-nums text-[color:var(--ink-2)]">
             {shortenAddress(contact.address)}
           </span>
         </span>
@@ -54,26 +54,26 @@ export const ContactRow = memo(function ContactRow({
       type="button"
       onClick={() => onSelect(contact.address)}
       aria-pressed={selected}
-      className={`relative flex w-full items-center gap-3 rounded-[16px] py-2 pl-3 pr-3 text-left transition-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--contact-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--contact-ground)] ${surface}`}
-      style={{ minHeight: 'var(--contact-row-height)' }}
+      className={`relative flex w-full items-center gap-3 rounded-[var(--radius-card)] py-2 pl-3 pr-3 text-left transition-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)] ${surface}`}
+      style={{ minHeight: 'var(72px)' }}
     >
       {selected ? (
         <span
           aria-hidden="true"
-          className="absolute left-0 top-1/2 h-8 w-[2px] -translate-y-1/2 rounded-full bg-[color:var(--contact-accent)]"
+          className="absolute left-0 top-1/2 h-8 w-[2px] -translate-y-1/2 rounded-full bg-[color:var(--accent)]"
         />
       ) : null}
       <ContactAvatar contact={contact} size={48} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-medium leading-tight text-[color:var(--contact-ink)]">
+        <span className="block truncate text-[15px] font-medium leading-tight text-[color:var(--ink)]">
           {displayName}
         </span>
-        <span className="mt-0.5 block truncate text-[12.5px] tabular-nums leading-tight text-[color:var(--contact-ink-2)]">
+        <span className="mt-0.5 block truncate text-[12.5px] tabular-nums leading-tight text-[color:var(--ink-2)]">
           {shortenAddress(contact.address)}
         </span>
       </span>
       {showRail ? (
-        <span className="shrink-0 pl-2 text-[12px] tabular-nums text-[color:var(--contact-ink-2)]">
+        <span className="shrink-0 pl-2 text-[12px] tabular-nums text-[color:var(--ink-2)]">
           {rail}
         </span>
       ) : null}

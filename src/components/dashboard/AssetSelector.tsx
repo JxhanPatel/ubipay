@@ -84,7 +84,7 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
 
   return (
     <div ref={containerRef} className="relative" role="combobox" aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined}>
-      <label htmlFor={`${id}-trigger`} className="block text-sm text-[#A1A1AA] mb-1.5">
+      <label htmlFor={`${id}-trigger`} className="block text-sm text-[color:var(--ink-2)] mb-1.5">
         {label}
       </label>
       <button
@@ -100,29 +100,29 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
             setFocusedOptionKey(value);
           }
         }}
-        className="group flex w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-[#0B0C11] px-4 py-3 text-left transition-all duration-200 hover:border-[#C2885B]/30 hover:bg-[#16171C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+        className="group flex w-full items-center gap-3 rounded-[var(--radius-control)] border border-white/[0.06] bg-[color:var(--input)] px-4 py-3 text-left transition-colors duration-200 hover:border-[color:var(--accent)]/30 hover:bg-[color:var(--raised)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
       >
         {selected ? (
           <>
             <TokenIcon symbol={selected.symbol} size={32} className="h-8 w-8" />
             <div className="min-w-0 flex-1 text-left">
-              <span className="block text-sm font-medium text-[#F5F3FF] truncate">{selected.symbol}</span>
-              <span className={`block text-[11px] font-variant-numeric-tabular ${isZero(selected) ? 'text-[#555]' : 'text-[#71717A]'}`}>
+              <span className="block text-sm font-medium text-[color:var(--ink)] truncate">{selected.symbol}</span>
+              <span className={`block text-[11px] font-variant-numeric-tabular ${isZero(selected) ? 'text-[color:var(--ink-3)]' : 'text-[color:var(--ink-2)]'}`}>
                 {formatDisplayBalance(selected.balance)} available
               </span>
             </div>
           </>
         ) : (
-          <span className="text-sm text-[#71717A]">Select asset…</span>
+          <span className="text-sm text-[color:var(--ink-2)]">Select asset…</span>
         )}
-        <ChevronRight className={`h-4 w-4 text-[#C2885B] opacity-70 transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
+        <ChevronRight className={`h-4 w-4 text-[color:var(--accent)] opacity-70 transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && (
         <div
           id={listId}
           role="listbox"
           aria-label={`${label} options`}
-          className="absolute z-50 mt-1 w-full max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-white/[0.08] bg-[#0F1115] overscroll-contain p-1"
+          className="absolute z-50 mt-1 w-full max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-[var(--radius-control)] border border-white/[0.08] bg-[color:var(--surface)] overscroll-contain p-1"
         >
           {assets.map((asset) => {
             const zero = isZero(asset);
@@ -138,16 +138,16 @@ const AssetSelector = memo(({ id, label, assets, value, onChange }: AssetSelecto
                 aria-label={`${asset.symbol}, ${formatDisplayBalance(asset.balance)}`}
                 onClick={() => { onChange(asset.key); setOpen(false); }}
                 onKeyDown={handleOptionKeyDown(asset.key)}
-                className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-fast ${active ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'} ${zero ? 'opacity-60' : ''} focus-visible:outline-none`}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-fast ${active ? 'bg-[color:var(--accent)]/10' : 'hover:bg-white/[0.04]'} ${zero ? 'opacity-60' : ''} focus-visible:bg-white/[0.06] focus-visible:outline-none`}
               >
                 <TokenIcon symbol={asset.symbol} size={32} className="h-8 w-8" />
                 <div className="min-w-0 flex-1">
-                  <span className={`block text-sm font-medium truncate ${zero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>{asset.symbol}</span>
-                  <span className={`block text-[11px] font-variant-numeric-tabular ${zero ? 'text-[#555]' : 'text-[#71717A]'}`}>
+                  <span className={`block text-sm font-medium truncate ${zero ? 'text-[color:var(--ink-2)]' : 'text-[color:var(--ink)]'}`}>{asset.symbol}</span>
+                  <span className={`block text-[11px] font-variant-numeric-tabular ${zero ? 'text-[color:var(--ink-3)]' : 'text-[color:var(--ink-2)]'}`}>
                     {formatDisplayBalance(asset.balance)} available
                   </span>
                 </div>
-                {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C2885B]" />}
+                {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[color:var(--accent)]" />}
               </button>
             );
           })}

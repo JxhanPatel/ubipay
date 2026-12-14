@@ -27,7 +27,9 @@ describe('PasscodePad', () => {
     expect(screen.getByText('Unlocking…')).toBeInTheDocument();
     const digitButton = screen.getByRole('button', { name: '1' });
     expect(digitButton).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+    // UX-17: no dead submit button — entry auto-submits at the 4th digit.
+    expect(screen.queryByRole('button', { name: 'Unlock' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     fireEvent.click(digitButton);
     expect(onComplete).not.toHaveBeenCalled();

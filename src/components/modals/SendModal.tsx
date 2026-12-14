@@ -1,5 +1,7 @@
-import { memo, useState } from 'react';
-import { CheckCircle2, ExternalLink, LoaderCircle, Users } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, CheckCircle2, ExternalLink, LoaderCircle, Users } from 'lucide-react';
+import { Sheet } from '../ui/Sheet';
+import { getChainConfig } from '../../config/chains';
 import AssetSelector from '../dashboard/AssetSelector';
 import { formatAmountForInput, formatDisplayBalance, getAssetDecimals, getAssetUsdValue } from '../../features/balance/balance';
 import { buildFeeSummary } from '../../features/gas/gasEstimate';
@@ -8,7 +10,7 @@ import { ContactRow } from '../../features/contacts/ContactRow';
 import { getExplorerUrlForChain, looksLikeArcNameHandle } from '../../features/app/utils';
 import type { AssetOption } from '../../features/app/assets';
 
-const AMOUNT_PERCENTAGES = [25, 50, 75, 100] as const;
+const AMOUNT_PERCENTAGES = [25, 50, 75] as const;
 
 type SendModalProps = {
   activeChainKey: string;
@@ -48,6 +50,7 @@ type SendModalProps = {
   onChangeAmount: (value: string) => void;
   onClearAmountError: () => void;
   onReview: () => void;
+  onBack: () => void;
   onSend: () => void;
 };
 
@@ -89,6 +92,7 @@ export const SendModal = memo(function SendModal({
   onChangeAmount,
   onClearAmountError,
   onReview,
+  onBack,
   onSend,
 }: SendModalProps) {
   const [showFullRecipient, setShowFullRecipient] = useState(false);
@@ -96,42 +100,45 @@ export const SendModal = memo(function SendModal({
   const [showContactLabelInput, setShowContactLabelInput] = useState(false);
 
   const explorerUrl = getExplorerUrlForChain(activeChainKey);
+  const chainName = getChainConfig(activeChainKey)?.name ?? activeChainKey;
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const wasReviewRef = useRef(sendReview);
+  useEffect(() => {
+    // Returning from review (Back) lands focus back on the amount field.
+    if (wasReviewRef.current && !sendReview) amountInputRef.current?.focus();
+    wasReviewRef.current = sendReview;
+  }, [sendReview]);
+  const handleClose = () => {
+    setShowFullRecipient(false);
+    setShowContactPicker(false);
+    setShowContactLabelInput(false);
+    onClose();
+  };
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#08090D]/95 px-4">
-      <div className="w-full max-w-md rounded-xl surface-with-border p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-semibold">Send</h3>
-          <button
-            onClick={() => {
-              setShowFullRecipient(false);
-              setShowContactPicker(false);
-              setShowContactLabelInput(false);
-              onClose();
-            }}
-            className="text-sm text-[#A1A1AA]"
-          >
-            Close
-          </button>
-        </div>
-        <div className="mt-6 space-y-4">
+    <Sheet open onClose={handleClose} title="Send" dismissible={txState !== 'pending'}>
+        <div className="space-y-4">
           {sendReview ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-white/[0.06] bg-[#16171C] p-4">
-                <div className="flex items-center justify-between text-sm text-[#A1A1AA]">
+              <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-[color:var(--raised)] p-4">
+                <div className="flex items-center justify-between text-sm text-[color:var(--ink-2)]">
                   <span>Asset</span>
-                  <span className="text-[#F5F3FF]">{selectedSendAsset.symbol}</span>
+                  <span className="text-[color:var(--ink)]">{selectedSendAsset.symbol}</span>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-sm text-[#A1A1AA]">
+                <div className="mt-3 flex items-center justify-between text-sm text-[color:var(--ink-2)]">
+                  <span>Network</span>
+                  <span className="text-[color:var(--ink)]">{chainName}</span>
+                </div>
+                <div className="mt-3 flex items-center justify-between text-sm text-[color:var(--ink-2)]">
                   <span>Amount</span>
                   <div className="text-right">
-                    <span className="text-[#F5F3FF]">
+                    <span className="text-[color:var(--ink)]">
                       {sendAmount} {selectedSendAsset.symbol}
                     </span>
                     {(() => {
                       const usdValue = getAssetUsdValue(selectedSendAsset.symbol, sendAmount);
                       return usdValue !== null ? (
-                        <span className="ml-2 text-xs text-[#71717A]">
+                        <span className="ml-2 text-xs text-[color:var(--ink-2)]">
                           ≈ ${formatDisplayBalance(usdValue)}
                         </span>
                       ) : null;
@@ -146,15 +153,15 @@ export const SendModal = memo(function SendModal({
                       ? recipientValue
                       : `${recipientValue.slice(0, 10)}…${recipientValue.slice(-4)}`;
                   return (
-                    <div className="mt-3 flex items-center justify-between text-sm text-[#A1A1AA]">
+                    <div className="mt-3 flex items-center justify-between text-sm text-[color:var(--ink-2)]">
                       <span>Recipient</span>
                       <div className="flex items-center gap-2">
-                        <span className="text-[#F5F3FF] font-mono text-xs">{recipientDisplay}</span> {/* taste-skill-ignore: recipient address is an ID/code context */}
+                        <span className="text-[color:var(--ink)] font-mono text-xs">{recipientDisplay}</span> {/* taste-skill-ignore: recipient address is an ID/code context */}
                         {longEnough ? (
                           <button
                             type="button"
                             onClick={() => setShowFullRecipient((prev) => !prev)}
-                            className="text-[10px] font-medium text-[#C2885B] hover:text-[#F5F3FF] underline decoration-[#C2885B]/30"
+                            className="text-[10px] font-medium text-[color:var(--accent)] hover:text-[color:var(--ink)] underline decoration-[color:var(--accent)]/30"
                           >
                             {showFullRecipient ? 'Hide' : 'Show'}
                           </button>
@@ -163,29 +170,29 @@ export const SendModal = memo(function SendModal({
                     </div>
                   );
                 })()}
-                <div className="mt-3 flex items-center justify-between text-sm text-[#A1A1AA]">
+                <div className="mt-3 flex items-center justify-between text-sm text-[color:var(--ink-2)]">
                   <span>Network Fee</span>
                   {isEstimatingGasFee ? (
-                    <span className="flex items-center gap-1.5 text-xs text-[#71717A]">
+                    <span className="flex items-center gap-1.5 text-xs text-[color:var(--ink-2)]">
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                       Estimating…
                     </span>
                   ) : gasFeeEstimate !== null ? (
                     <div className="text-right">
-                      <span className="text-[#F5F3FF]">
+                      <span className="text-[color:var(--ink)]">
                         {gasFeeEstimate} {nativeSymbol}
                       </span>
                       {(() => {
                         const feeUsd = getAssetUsdValue(nativeSymbol, gasFeeEstimate);
                         return feeUsd !== null ? (
-                          <span className="ml-2 text-xs text-[#71717A]">
+                          <span className="ml-2 text-xs text-[color:var(--ink-2)]">
                             ≈ ${formatDisplayBalance(feeUsd)}
                           </span>
                         ) : null;
                       })()}
                     </div>
                   ) : (
-                    <span className="text-xs text-[#71717A]">
+                    <span className="text-xs text-[color:var(--ink-2)]">
                       {gasFeeEstimateError ?? 'Fee unavailable — you can still send'}
                     </span>
                   )}
@@ -195,28 +202,46 @@ export const SendModal = memo(function SendModal({
                     sentAmount: sendAmount,
                     sentSymbol: selectedSendAsset.symbol,
                     estimatedFeeUsdc: gasFeeEstimate,
+                    nativeSymbol,
                   });
                   return feeSummary.showTotal && feeSummary.total !== null ? (
                     <div className="mt-3 flex items-center justify-between pt-3 text-sm">
-                      <span className="font-medium text-[#F5F3FF]">Total</span>
-                      <span className="font-medium text-[#F5F3FF]">{feeSummary.total} USDC</span>
+                      <span className="font-medium text-[color:var(--ink)]">Total</span>
+                      <span className="font-medium text-[color:var(--ink)]">{feeSummary.total} {nativeSymbol}</span>
                     </div>
                   ) : null;
                 })()}
                 {isResolvingArcName ? (
-                  <div className="mt-3 rounded-xl border border-[#C2885B]/30 bg-[#0B0C11] p-3 text-sm text-[#C2885B]">
+                  <div className="mt-3 rounded-[var(--radius-control)] border border-[color:var(--accent)]/30 bg-[color:var(--input)] p-3 text-sm text-[color:var(--accent)]">
                     Resolving ArcName handle…
                   </div>
                 ) : null}
               </div>
 
-              <button
-                onClick={onSend}
-                disabled={txState === 'pending' || isResolvingArcName}
-                className="w-full rounded-2xl bg-[#C2885B] px-4 py-3 font-medium text-white transition hover:bg-[#C27750] disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {txState === 'pending' ? 'Sending…' : 'Send Now'}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  disabled={txState === 'pending'}
+                  className="focus-ring press-effect flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] px-4 py-3 text-sm font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={onSend}
+                  disabled={txState === 'pending' || isResolvingArcName}
+                  className="focus-ring press-effect flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[color:var(--accent)] px-4 py-3 font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {txState === 'pending' ? (
+                    <>
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Sending…
+                    </>
+                  ) : 'Send'}
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -229,19 +254,28 @@ export const SendModal = memo(function SendModal({
               />
 
               {scannedRequestNote ? (
-                <div className="rounded-2xl border border-[#C2885B]/30 bg-[#0B0C11] p-3 text-sm text-[#C2885B]">
-                  <p className="subhead text-[#A1A1AA]">Requested</p>
-                  <p className="mt-2 break-words text-[#F5F3FF]">{scannedRequestNote}</p>
+                <div className="rounded-[var(--radius-card)] border border-[color:var(--accent)]/30 bg-[color:var(--input)] p-3 text-sm text-[color:var(--accent)]">
+                  <p className="subhead text-[color:var(--ink-2)]">Requested</p>
+                  <p className="mt-2 break-words text-[color:var(--ink)]">{scannedRequestNote}</p>
                 </div>
               ) : null}
 
-              <label className="block text-sm text-[#A1A1AA]">
-                <span className="mb-2 block">Recipient</span>
+              <div className="block text-sm text-[color:var(--ink-2)]">
+                <label htmlFor="send-recipient" className="mb-2 block">Recipient</label>
                 <div className="relative mt-2">
                   <div
-                    className={`flex items-center gap-2 rounded-[14px] border bg-[#0B0C11] px-3 py-2 transition-fast ${sendRecipientError ? 'border-red-500/60' : 'border-white/[0.06] focus-within:border-[#C2885B]/30'}`}
+                    className={`flex items-center gap-2 rounded-[var(--radius-control)] border bg-[color:var(--input)] px-3 py-2 transition-colors ${sendRecipientError ? 'border-[color:var(--negative)]/60' : 'border-white/10 focus-within:border-[color:var(--accent)]/50'}`}
                   >
                     <input
+                      id="send-recipient"
+                      name="recipient"
+                      type="text"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-invalid={sendRecipientError ? true : undefined}
+                      aria-describedby={sendRecipientError ? 'send-recipient-error' : undefined}
                       value={sendAddress}
                       onChange={(e) => {
                         setShowFullRecipient(false);
@@ -249,25 +283,26 @@ export const SendModal = memo(function SendModal({
                         setShowContactPicker(false);
                         onChangeAddress(e.target.value);
                       }}
-                      className="w-full bg-transparent text-sm text-[#F5F3FF] outline-none"
-                      placeholder="0x... or name.arc"
+                      className="min-w-0 flex-1 bg-transparent text-sm text-[color:var(--ink)] outline-none"
+                      placeholder="0x… or name.arc"
                     />
                     <button
                       type="button"
                       onClick={() => setShowContactPicker((current) => !current)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-[#111216] text-[#A1A1AA] transition hover:border-[#C2885B]/40 hover:text-[#F5F3FF]"
+                      className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[color:var(--surface)] text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--ink)]"
                       aria-label="Open contacts"
+                      aria-expanded={showContactPicker}
                     >
-                      <Users className="h-4 w-4" />
+                      <Users className="h-4 w-4" aria-hidden="true" />
                     </button>
                     {recipientResolutionStatus === 'resolved' ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500/70" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[color:var(--positive)]" aria-hidden="true" />
                     ) : null}
                     {recipientResolutionStatus === 'idle' && contactTargetAddress ? (
                       <button
                         type="button"
                         onClick={() => setShowContactLabelInput((current) => !current)}
-                        className="rounded-full border border-white/[0.06] bg-[#111216] px-2.5 py-1 text-[11px] font-medium text-[#F5F3FF] transition hover:border-[#C2885B]/40"
+                        className="focus-ring min-h-9 shrink-0 rounded-full border border-white/10 bg-[color:var(--surface)] px-3 py-1 text-[11px] font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40"
                       >
                         Save
                       </button>
@@ -277,7 +312,7 @@ export const SendModal = memo(function SendModal({
                         type="button"
                         onClick={onCheckArcName}
                         disabled={isResolvingArcName || recipientResolutionStatus === 'checking'}
-                        className="rounded-full border border-[#C2885B]/40 bg-[#111216] px-2.5 py-1 text-[11px] font-medium text-[#C2885B] transition hover:border-[#C2885B]/40 disabled:cursor-not-allowed disabled:opacity-70"
+                        className="focus-ring min-h-9 shrink-0 rounded-full border border-[color:var(--accent)]/40 bg-[color:var(--surface)] px-3 py-1 text-[11px] font-medium text-[color:var(--accent)] transition-colors hover:border-[color:var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {recipientResolutionStatus === 'checking' ? 'Checking…' : 'Check'}
                       </button>
@@ -285,9 +320,9 @@ export const SendModal = memo(function SendModal({
                   </div>
 
                   {showContactPicker ? (
-                    <div className="mt-2 rounded-[16px] bg-[#111216] p-2">
+                    <div className="mt-2 rounded-[var(--radius-card)] bg-[color:var(--surface)] p-2">
                       {contacts.length === 0 ? (
-                        <div className="px-3 py-3 text-[13px] text-[#A1A1AA]">
+                        <div className="px-3 py-3 text-[13px] text-[color:var(--ink-2)]">
                           No contacts yet. Save an address after a send, or add one now.
                         </div>
                       ) : (
@@ -312,9 +347,12 @@ export const SendModal = memo(function SendModal({
                 {showContactLabelInput && contactTargetAddress ? (
                   <div className="mt-2 flex items-center gap-2">
                     <input
+                      aria-label="Contact label"
+                      name="contactLabel"
+                      autoComplete="off"
                       value={contactLabelDraft}
                       onChange={(e) => onChangeContactLabelDraft(e.target.value.slice(0, 40))}
-                      className="w-full rounded-xl border border-white/[0.06] bg-[#0B0C11] px-3 py-2 text-sm text-[#F5F3FF] outline-none"
+                      className="min-h-11 w-full min-w-0 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--input)] px-3 py-2 text-sm text-[color:var(--ink)] outline-none transition-colors focus-visible:border-[color:var(--accent)]/50 focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
                       placeholder="Optional label"
                     />
                     <button
@@ -323,7 +361,7 @@ export const SendModal = memo(function SendModal({
                         setShowContactLabelInput(false);
                         onSaveCurrentContact();
                       }}
-                      className="rounded-xl bg-[#C2885B] px-3 py-2 text-xs font-medium text-white"
+                      className="focus-ring press-effect min-h-11 shrink-0 rounded-full bg-[color:var(--accent)] px-4 py-2 text-xs font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)]"
                     >
                       Save
                     </button>
@@ -333,7 +371,7 @@ export const SendModal = memo(function SendModal({
                         setShowContactLabelInput(false);
                         onChangeContactLabelDraft('');
                       }}
-                      className="text-xs text-[#A1A1AA]"
+                      className="focus-ring min-h-11 shrink-0 px-2 text-xs text-[color:var(--ink-2)]"
                     >
                       Cancel
                     </button>
@@ -341,15 +379,15 @@ export const SendModal = memo(function SendModal({
                 ) : null}
 
                 {sendRecipientError ? (
-                  <p className="mt-2 text-xs text-rose-500/70">{sendRecipientError}</p>
+                  <p id="send-recipient-error" role="alert" className="mt-2 text-xs text-[color:var(--negative)]">{sendRecipientError}</p>
                 ) : null}
                 {recipientResolutionStatus === 'resolved' && resolvedArcHandle ? (
-                  <div className="mt-3 border-l-2 border-[#C2885B] pl-3">
-                    <p className="arc-reveal font-display text-[28px] leading-[1.15] tracking-[-0.03em] text-[#F5F3FF]">
+                  <div className="mt-3 border-l-2 border-[color:var(--accent)] pl-3">
+                    <p className="arc-reveal font-display text-[28px] leading-[1.15] tracking-[-0.03em] text-[color:var(--ink)]">
                       {resolvedArcHandle}
                     </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[#71717A]">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#C2885B]" />
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[color:var(--ink-2)]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[color:var(--accent)]" />
                       <span className="tabular-nums">
                         {resolvedSendAddress
                           ? `${resolvedSendAddress.slice(0, 10)}…${resolvedSendAddress.slice(-6)}`
@@ -359,26 +397,35 @@ export const SendModal = memo(function SendModal({
                   </div>
                 ) : null}
                 {recipientResolutionStatus === 'unsupported' ? (
-                  <p className="mt-2 text-xs text-[#A1A1AA]">
+                  <p className="mt-2 text-xs text-[color:var(--ink-2)]">
                     This name isn&apos;t resolvable yet: enter a 0x address instead.
                   </p>
                 ) : null}
                 {isResolvingArcName ? (
-                  <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#C2885B]/30 bg-[#0B0C11] px-3 py-1 text-[11px] text-[#C2885B]">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#C2885B]" />{/* taste-skill-ignore: transient loading indicator, not a resting attention loop */}
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[color:var(--accent)]/30 bg-[color:var(--input)] px-3 py-1 text-[11px] text-[color:var(--accent)]">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[color:var(--accent)]" />{/* taste-skill-ignore: transient loading indicator, not a resting attention loop */}
                     Resolving ArcName handle…
                   </div>
                 ) : null}
-              </label>
+              </div>
 
-              <label className="block text-sm text-[#A1A1AA]">
-                Amount
-                <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#0B0C11] px-3 py-3">
+              <div className="block text-sm text-[color:var(--ink-2)]">
+                <label htmlFor="send-amount">Amount</label>
+                <div className={`mt-2 flex items-center gap-2 rounded-[var(--radius-control)] border bg-[color:var(--input)] px-3 py-3 transition-colors ${sendAmountError ? 'border-[color:var(--negative)]/60' : 'border-white/10 focus-within:border-[color:var(--accent)]/50'}`}>
                   <input
+                    ref={amountInputRef}
+                    id="send-amount"
+                    name="amount"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={sendAmountError ? true : undefined}
+                    aria-describedby={sendAmountError ? 'send-amount-error' : undefined}
                     value={sendAmount}
                     onChange={(e) => onChangeAmount(e.target.value)}
-                    className="w-full bg-transparent text-sm text-[#F5F3FF] outline-none"
-                    placeholder="0.10"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-[color:var(--ink)] outline-none"
+                    placeholder="0.00"
                   />
                   <button
                     type="button"
@@ -387,12 +434,12 @@ export const SendModal = memo(function SendModal({
                       onClearAmountError();
                     }}
                     disabled={txState === 'pending'}
-                    className="rounded-full border border-white/[0.06] bg-[#16171C] px-2.5 py-1 text-[11px] font-medium text-[#A1A1AA] transition-fast hover:border-[#C2885B]/30 hover:text-[#F5F3FF]"
+                    className="focus-ring min-h-9 shrink-0 rounded-full border border-white/10 bg-[color:var(--raised)] px-3 py-1 text-[11px] font-medium text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/30 hover:text-[color:var(--ink)]"
                   >
                     Max
                   </button>
                 </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-[#A1A1AA]">
+                <div className="mt-2 flex items-center justify-between text-xs text-[color:var(--ink-2)]">
                   <span>
                     Available: {formatDisplayBalance(selectedSendAsset.balance)} {selectedSendAsset.symbol}
                   </span>
@@ -413,27 +460,28 @@ export const SendModal = memo(function SendModal({
                         onClearAmountError();
                       }}
                       disabled={txState === 'pending'}
-                      className="flex-1 rounded-full border border-white/[0.06] bg-[#16171C] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-fast hover:border-[#C2885B]/30 hover:text-[#F5F3FF]"
+                      className="focus-ring min-h-11 flex-1 rounded-full border border-white/10 bg-[color:var(--raised)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/30 hover:text-[color:var(--ink)]"
                     >
                       {percent}%
                     </button>
                   ))}
                 </div>
-                {sendAmountError ? <p className="mt-2 text-xs text-rose-500/70">{sendAmountError}</p> : null}
-              </label>
+                {sendAmountError ? <p id="send-amount-error" role="alert" className="mt-2 text-xs text-[color:var(--negative)]">{sendAmountError}</p> : null}
+              </div>
 
               <button
+                type="button"
                 onClick={onReview}
                 disabled={txState === 'pending' || isResolvingArcName}
-                className="w-full rounded-2xl bg-[#C2885B] px-4 py-3 font-medium text-white transition hover:bg-[#C27750] disabled:cursor-not-allowed disabled:opacity-70"
+                className="focus-ring press-effect flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--accent)] px-4 py-3 font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {txState === 'pending' ? 'Confirming…' : 'Confirm payment'}
+                {txState === 'pending' ? 'Confirming…' : 'Review payment'}
               </button>
             </>
           )}
 
           {txState === 'confirming' && txHash ? (
-            <div className="rounded-2xl border border-[#C2885B]/40 bg-[#C2885B]/10 p-3 text-sm text-[#C2885B]">
+            <div className="rounded-[var(--radius-card)] border border-[color:var(--accent)]/40 bg-[color:var(--accent)]/10 p-3 text-sm text-[color:var(--accent)]">
               <div className="flex items-center gap-2">
                 <LoaderCircle className="h-4 w-4 animate-spin" />
                 <p>{txConfirmationTimedOut ? 'Still confirming — check the explorer' : 'Confirming on-chain…'}</p>
@@ -442,43 +490,42 @@ export const SendModal = memo(function SendModal({
                 href={`${explorerUrl}/tx/${txHash}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-2 text-[#C2885B]"
+                className="mt-2 inline-flex items-center gap-2 text-[color:var(--accent)]"
               >
                 View on explorer <ExternalLink className="h-4 w-4" />
               </a>
             </div>
           ) : null}
           {txState === 'success' && txHash ? (
-            <div className="rounded-2xl border border-emerald-700/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+            <div role="status" className="rounded-[var(--radius-card)] border border-[color:var(--positive)]/40 bg-[color:var(--positive)]/10 p-3 text-sm text-[color:var(--positive)]">
               <p>Transaction confirmed on-chain.</p>
               <a
                 href={`${explorerUrl}/tx/${txHash}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-2 text-emerald-200"
+                className="mt-2 inline-flex items-center gap-2 text-[color:var(--positive)] underline"
               >
-                View on explorer <ExternalLink className="h-4 w-4" />
+                View on explorer <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
           ) : null}
           {txState === 'error' ? (
-            <div className="rounded-2xl border border-red-700/40 bg-red-500/10 p-3 text-sm text-red-300">
+            <div role="alert" className="rounded-[var(--radius-card)] border border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 p-3 text-sm text-[color:var(--negative)]">
               <p>{txErrorDetail ?? error ?? 'Transaction failed.'}</p>
               {txHash ? (
                 <a
                   href={`${explorerUrl}/tx/${txHash}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-2 text-red-200"
+                  className="mt-2 inline-flex items-center gap-2 text-[color:var(--negative)] underline"
                 >
-                  View on explorer <ExternalLink className="h-4 w-4" />
+                  View on explorer <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
               ) : null}
             </div>
           ) : null}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 });
 

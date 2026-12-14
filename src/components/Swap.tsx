@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpDown, ChevronDown, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, ChevronDown, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react';
 import { ethers } from 'ethers';
 import { getSwapQuote, buildSwapTransactionPlan, buildTokenApprovalPlan, validateSwapAmount, getTokenAddress, UNISWAP_V3_ROUTER_ABI, UNISWAP_V3_ROUTER_ADDRESS, ERC20_ALLOWANCE_ABI, DEFAULT_SLIPPAGE_TOLERANCE, SWAP_DEADLINE_SECONDS } from '../features/swap/swap';
 import { estimateNetworkFee } from '../features/send/networkFee';
 import { getChainConfig } from '../config/chains';
 import { formatGasFeeUsdc } from '../features/gas/gasEstimate';
-import { getAssetUsdPrice, getAssetUsdValue, formatTokenBalance, getAssetDecimals } from '../features/balance/balance';
+import { formatUsd, getAssetUsdValue, getAssetDecimals } from '../features/balance/balance';
 import { TokenIcon } from './ui/TokenIcon';
 
 type AssetOption = {
@@ -42,7 +42,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
       lower.includes('network') ||
       lower.includes('connection')
     ) {
-      return 'Network error — could not reach the Arc Testnet RPC. Check your connection and try again.';
+      return `Network error — could not reach the ${getChainConfig(chainKey)?.name ?? 'network'} RPC. Check your connection and try again.`;
     }
     return message || 'Swap failed';
   };
@@ -214,24 +214,8 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [openDropdown]);
 
-  // Auto-transition to swap stage after quote is obtained (review stage)
-  useEffect(() => {
-    if (actionStage === 'review' && quote && !isLoading) {
-      const timer = setTimeout(() => setActionStage('swap'), 0);
-      return () => clearTimeout(timer);
-    }
-  }, [actionStage, quote, isLoading]);
-
-  // Auto-clear failed status so the user can retry; success stays until Done is clicked.
-  useEffect(() => {
-    if (swapStatus === 'failed') {
-      const timer = setTimeout(() => {
-        setSwapStatus('idle');
-        setError(null);
-      }, 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [swapStatus]);
+  // UX-12: the review stage rests until the user taps Swap. No auto-advance,
+  // and a failed swap is never auto-dismissed — Retry/Dismiss are explicit.
 
   // A quote commits to its input amount, so amount edits do not trigger gas
   // work. Editing the amount invalidates the quote in updateAmount().
@@ -286,10 +270,13 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     }
   };
 
-  const handleReviewSwap = () => {
-    // In progressive flow: clicking Review Swap executes the swap directly
-    // (combines the review and execution steps for backward compatibility)
-    handleSwap();
+  // UX-12: after "Get quote" the component rests on the review stage, which
+  // shows the quote panel and a Swap button that executes. Nothing auto-advances.
+  const handleBackToAmount = () => {
+    setActionStage('get-quote');
+    setQuote(null);
+    setSwapStatus('idle');
+    setError(null);
   };
 
   // Fallback gas limit for swaps when gas estimation fails (e.g., missing revert data)
@@ -485,16 +472,16 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
     const comingSoonChainName = activeChain?.shortName ?? activeChain?.name ?? 'this network';
     return (
       <div className="swap-modal">
-        <div className="send-card rounded-2xl surface-with-border p-4">
+        <div className="send-card rounded-[var(--radius-card)] surface-with-border p-4">
           <div className="flex flex-col items-center text-center py-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C2885B]/30 bg-[#C2885B]/10">
-              <Clock className="h-6 w-6 text-[#C2885B]" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--accent)]/30 bg-[color:var(--accent)]/10">
+              <Clock className="h-6 w-6 text-[color:var(--accent)]" />
             </div>
-            <p className="mt-4 text-sm font-medium text-[#F5F3FF]">Coming Soon</p>
-            <p className="mt-2 text-xs leading-relaxed text-[#71717A] max-w-[260px]">
+            <p className="mt-4 text-sm font-medium text-[color:var(--ink)]">Coming Soon</p>
+            <p className="mt-2 text-xs leading-relaxed text-[color:var(--ink-2)] max-w-[260px]">
               Swaps on {comingSoonChainName} aren't live yet.
             </p>
-            <p className="mt-3 text-[11px] text-[#555]">
+            <p className="mt-3 text-[11px] text-[color:var(--ink-3)]">
               Check back soon to start swapping on {comingSoonChainName}.
             </p>
           </div>
@@ -506,50 +493,34 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
   return (
     <div className="swap-modal">
       {/* --- Send Card --- */}
-      <div className="send-card mb-4 rounded-2xl surface-with-border p-4">
-        <span className="text-xs font-medium text-[#71717A] mb-3 block">Send</span>
+      <div className="send-card mb-4 rounded-[var(--radius-card)] surface-with-border p-4">
+        <label htmlFor="swap-amount" className="text-xs font-medium text-[color:var(--ink-2)] mb-3 block">Send</label>
 
         <div className="flex items-end gap-3">
           {/* Amount input on left */}
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <input
+              id="swap-amount"
+              name="amount"
               type="text"
-              placeholder="Amount"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="0.0"
               value={amount}
               onChange={(e) => updateAmount(e.target.value)}
-              className="w-full bg-transparent text-3xl font-display font-medium text-[#F5F3FF] placeholder:text-[#71717A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+              className="min-w-0 w-full bg-transparent text-3xl font-display font-medium text-[color:var(--ink)] placeholder:text-[color:var(--ink-3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
             />
-            {/* Percentage options */}
-            <div className="grid grid-cols-4 gap-2 mt-2.5">
-              {(() => {
-                const balanceStr = getTokenBalance(fromToken);
-                const balanceNum = Number(balanceStr || '0');
-                const options = [
-                  { label: '25%', value: (balanceNum * 0.25).toFixed(2) },
-                  { label: '50%', value: (balanceNum * 0.50).toFixed(2) },
-                  { label: '75%', value: (balanceNum * 0.75).toFixed(2) },
-                  { label: 'Max', value: balanceNum.toFixed(2) },
-                ];
-                return options.map(({ label, value }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => updateAmount(value)}
-                    disabled={balanceNum <= 0}
-                    className="rounded-xl border border-white/[0.08] bg-[#16171C] px-2.5 py-1.5 text-[10px] font-medium text-[#E4E4E7] transition-all duration-200 hover:border-[#C2885B]/30 hover:bg-[#1A1B21] hover:text-[#F5F3FF] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.96]"
-                  >
-                    {label}
-                  </button>
-                ));
-              })()}
-            </div>
-            <div className="mt-1 flex items-center gap-1 text-sm text-[#71717A]">
+            <p className="mt-1 text-xs tabular-nums text-[color:var(--ink-2)]">
+              Balance: {formatBalance(getTokenBalance(fromToken))} <span translate="no">{fromToken}</span>
+            </p>
+            <div className="mt-1 flex items-center gap-1 text-sm text-[color:var(--ink-2)]">
               {amount && !isNaN(Number(amount)) ? (
                 <>
                   {(() => {
                     const usdValue = getAssetUsdValue(fromToken, amount);
                     if (usdValue === null || !Number.isFinite(usdValue)) return '$--';
-                    return `≈ $${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    return `≈ ${formatUsd(usdValue)}`;
                   })()}
                   <span className="mb-1 text-xs">↓</span>
                 </>
@@ -563,15 +534,15 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
           <div ref={fromDropdownRef} className="relative">
             <button
               type="button"
-              className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#16171C] px-3 py-2 transition-all duration-200 hover:border-[#C2885B]/30 hover:bg-[#1A1B21] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/40"
+              className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[color:var(--raised)] px-3 py-2 transition-colors duration-200 hover:border-[color:var(--accent)]/30 hover:bg-[color:var(--raised)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
               onClick={() => setOpenDropdown(openDropdown === 'from' ? null : 'from')}
               aria-label={`From: ${fromToken}`}
               aria-haspopup="listbox"
               aria-expanded={openDropdown === 'from'}
             >
               <TokenIcon symbol={fromToken} size={24} className="h-6 w-6" />
-              <span className="text-sm font-medium text-[#F5F3FF]">{fromToken}</span>
-              <ChevronDown className="h-3 w-3 text-[#C2885B] opacity-70" />
+              <span className="text-sm font-medium text-[color:var(--ink)]">{fromToken}</span>
+              <ChevronDown className="h-3 w-3 text-[color:var(--accent)] opacity-70" />
             </button>
 
             {/* Dropdown rendered via portal to avoid clipping */}
@@ -588,7 +559,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                     width: dropdownPositions.from?.width ?? 0,
                     minWidth: 240,
                   }}
-                  className="max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-xl surface-with-border p-1"
+                  className="max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-[var(--radius-control)] surface-with-border p-1"
                 >
                   {assetOptions.map((option) => {
                     const isSelected = isFromSelected(option.symbol);
@@ -609,19 +580,19 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                         }}
                         disabled={!canSelect}
                         className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-fast ${
-                          isSelected ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'
+                          isSelected ? 'bg-[color:var(--accent)]/10' : 'hover:bg-white/[0.04]'
                         } ${!canSelect ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
                         <TokenIcon symbol={option.symbol} size={32} className="h-8 w-8" />
                         <div className="min-w-0 flex-1">
-                          <span className={`block text-sm font-medium truncate ${isZero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>
+                          <span className={`block text-sm font-medium truncate ${isZero ? 'text-[color:var(--ink-2)]' : 'text-[color:var(--ink)]'}`}>
                             {option.symbol}
                           </span>
-                          <span className={`block text-[11px] font-variant-numeric-tabular ${isZero ? 'text-[#555]' : 'text-[#71717A]'}`}>
+                          <span className={`block text-[11px] font-variant-numeric-tabular ${isZero ? 'text-[color:var(--ink-3)]' : 'text-[color:var(--ink-2)]'}`}>
                             {formatBalance(option.balance ?? '0')} available
                           </span>
                         </div>
-                        {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C2885B]" />}
+                        {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-[color:var(--accent)]" />}
                       </button>
                     );
                   })}
@@ -631,41 +602,70 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
             )}
           </div>
         </div>
-      </div>
+                  {/* Percentage options */}
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {(() => {
+                const balanceStr = getTokenBalance(fromToken);
+                const balanceNum = Number(balanceStr || '0');
+                const pct = (frac: number) => String(parseFloat((balanceNum * frac).toFixed(6)));
+                const options = [
+                  { label: '25%', value: pct(0.25) },
+                  { label: '50%', value: pct(0.5) },
+                  { label: '75%', value: pct(0.75) },
+                  { label: 'Max', value: balanceStr || '0' },
+                ];
+                return options.map(({ label, value }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => updateAmount(value)}
+                    disabled={balanceNum <= 0}
+                    className="focus-ring min-h-9 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--raised)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/30 hover:text-[color:var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.96]"
+                  >
+                    {label}
+                  </button>
+                ));
+              })()}
+            </div>
+        </div>
 
       {/* --- Center Divider (Swap Direction) --- */}
       <div className="my-4 flex justify-center">
         <button
           onClick={handleTokenSwap}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-[#16171C] transition-all duration-200 hover:border-[#C2885B]/50 hover:bg-[#1A1B21] hover:scale-105 cursor-pointer"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-[color:var(--raised)] transition-colors duration-200 hover:border-[color:var(--accent)]/50 hover:bg-[color:var(--raised)] hover:scale-105 cursor-pointer"
           aria-label="Swap tokens"
         >
-          <ArrowUpDown className="h-5 w-5 text-[#C2885B]" />
+          <ArrowUpDown className="h-5 w-5 text-[color:var(--accent)]" />
         </button>
       </div>
 
       {/* --- Receive Card --- */}
-      <div className="receive-card mb-4 rounded-2xl surface-with-border p-4">
-        <span className="text-xs font-medium text-[#71717A] mb-3 block">Receive</span>
+      <div className="receive-card mb-4 rounded-[var(--radius-card)] surface-with-border p-4">
+        <label htmlFor="swap-output" className="text-xs font-medium text-[color:var(--ink-2)] mb-3 block">Receive</label>
 
         <div className="flex items-end gap-3">
           {/* Output amount on left */}
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <input
+              id="swap-output"
+              name="outputAmount"
               type="text"
+              inputMode="decimal"
               placeholder="0.0"
               value={quote?.outputAmount ?? ''}
               readOnly
-              className="w-full bg-transparent text-3xl font-display font-medium text-[#F5F3FF] placeholder:text-[#71717A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D]"
+              aria-describedby="swap-output-help"
+              className="w-full bg-transparent text-3xl font-display font-medium text-[color:var(--ink)] placeholder:text-[color:var(--ink-2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
             />
             {/* Fiat value underneath */}
-            <div className="mt-1 flex items-center gap-1 text-sm text-[#71717A]">
+            <div id="swap-output-help" className="mt-1 flex items-center gap-1 text-sm text-[color:var(--ink-2)]">
               {quote?.outputAmount ? (
                 <>
                   {(() => {
                     const usdValue = getAssetUsdValue(toToken, quote.outputAmount);
                     if (usdValue === null || !Number.isFinite(usdValue)) return '≈ $--';
-                    return `≈ $${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    return `≈ ${formatUsd(usdValue)}`;
                   })()}
                   <span className="mb-1 text-xs">↓</span>
                 </>
@@ -679,15 +679,15 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
           <div ref={toDropdownRef} className="relative">
             <button
               type="button"
-              className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#16171C] px-3 py-2 transition-all duration-200 hover:border-[#C2885B]/30 hover:bg-[#1A1B21] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2885B]/40"
+              className="group flex items-center gap-2 rounded-full border border-white/[0.06] bg-[color:var(--raised)] px-3 py-2 transition-colors duration-200 hover:border-[color:var(--accent)]/30 hover:bg-[color:var(--raised)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
               onClick={() => setOpenDropdown(openDropdown === 'to' ? null : 'to')}
               aria-label={`To: ${toToken}`}
               aria-haspopup="listbox"
               aria-expanded={openDropdown === 'to'}
             >
               <TokenIcon symbol={toToken} size={24} className="h-6 w-6" />
-              <span className="text-sm font-medium text-[#F5F3FF]">{toToken}</span>
-              <ChevronDown className="h-3 w-3 text-[#C2885B] opacity-70" />
+              <span className="text-sm font-medium text-[color:var(--ink)]">{toToken}</span>
+              <ChevronDown className="h-3 w-3 text-[color:var(--accent)] opacity-70" />
             </button>
 
             {/* Dropdown rendered via portal to avoid clipping */}
@@ -704,7 +704,7 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                     width: dropdownPositions.to?.width ?? 0,
                     minWidth: 240,
                   }}
-                  className="max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-xl surface-with-border p-1"
+                  className="max-h-[90vh] sm:max-h-72 overflow-y-auto overflow-x-hidden rounded-[var(--radius-control)] surface-with-border p-1"
                 >
                   {assetOptions.map((option) => {
                     const isSelected = isToSelected(option.symbol);
@@ -725,19 +725,19 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
                         }}
                         disabled={!canSelect}
                         className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-fast ${
-                          isSelected ? 'bg-[#C2885B]/10' : 'hover:bg-white/[0.04]'
+                          isSelected ? 'bg-[color:var(--accent)]/10' : 'hover:bg-white/[0.04]'
                         } ${!canSelect ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
                         <TokenIcon symbol={option.symbol} size={32} className="h-8 w-8" />
                         <div className="min-w-0 flex-1">
-                          <span className={`block text-sm font-medium truncate ${isZero ? 'text-[#71717A]' : 'text-[#F5F3FF]'}`}>
+                          <span className={`block text-sm font-medium truncate ${isZero ? 'text-[color:var(--ink-2)]' : 'text-[color:var(--ink)]'}`}>
                             {option.symbol}
                           </span>
-                          <span className={`block text-[11px] font-variant-numeric-tabular ${isZero ? 'text-[#555]' : 'text-[#71717A]'}`}>
+                          <span className={`block text-[11px] font-variant-numeric-tabular ${isZero ? 'text-[color:var(--ink-3)]' : 'text-[color:var(--ink-2)]'}`}>
                             {formatBalance(option.balance ?? '0')} available
                           </span>
                         </div>
-                        {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C2885B]" />}
+                        {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-[color:var(--accent)]" />}
                       </button>
                     );
                   })}
@@ -749,44 +749,48 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
         </div>
       </div>
 
-      {/* --- Progressive Action Button --- */}
-      <div className="mb-4">
+      {/* --- Progressive Action Button (UX-12) --- */}
+      <div className="mb-4 flex gap-2">
+        {actionStage === 'review' && swapStatus !== 'processing' && swapStatus !== 'success' ? (
+          <button
+            type="button"
+            onClick={handleBackToAmount}
+            className="focus-ring press-effect flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/10 bg-[color:var(--surface)] px-4 py-3 text-sm font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40 disabled:opacity-50"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to amount
+          </button>
+        ) : null}
         <button
+          type="button"
           onClick={
             swapStatus === 'success'
               ? () => onSwapSuccess?.()
               : actionStage === 'get-quote'
                 ? handleGetQuote
-                : actionStage === 'review'
-                  ? handleReviewSwap
-                  : handleSwap
+                : handleSwap
           }
           disabled={
             swapStatus === 'processing' ||
-            (actionStage === 'get-quote' ? (isLoading || !amount) :
-             actionStage === 'review' ? isLoading :
-             isLoading || !quote || !amount)
+            (actionStage === 'get-quote' ? (isLoading || !amount) : isLoading || !quote || !amount)
           }
-          className={`w-full rounded-2xl px-4 py-3 font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-70 ${
-            swapStatus === 'processing'
-              ? 'bg-amber-500/90 hover:bg-amber-500'
-              : 'bg-[#C2885B] hover:bg-[#C27750]'
-          }`}
+          className="focus-ring press-effect flex min-h-12 flex-1 items-center justify-center rounded-full bg-[color:var(--accent)] px-4 py-3 font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {swapStatus === 'processing' ? (
             <span className="flex items-center justify-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Swapping...
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Swapping…
             </span>
           ) : swapStatus === 'success' ? (
             'Done'
           ) : isLoading ? (
             <span className="flex items-center justify-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              {actionStage === 'get-quote' ? 'Getting quote…' : 'Swapping…'}
             </span>
+          ) : actionStage === 'get-quote' ? (
+            'Get quote'
           ) : (
-            actionStage === 'get-quote' ? 'Get Quote' :
-            actionStage === 'review' ? 'Review Swap' :
             'Swap'
           )}
         </button>
@@ -794,12 +798,12 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
       {/* --- Separate Success Message --- */}
       {swapStatus === 'success' && quote && (
-        <div className="mb-4 rounded-2xl border border-green-700/40 bg-green-500/10 p-4">
+        <div role="status" className="mb-4 rounded-[var(--radius-card)] border border-[color:var(--positive)]/40 bg-[color:var(--positive)]/10 p-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-green-400" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-[color:var(--positive)]" aria-hidden="true" />
             <div className="flex-1">
-              <p className="text-sm text-green-300 font-medium">Swap Successful</p>
-              <p className="mt-1 text-xs text-green-400/80">
+              <p className="text-sm font-medium text-[color:var(--positive)]">Swap complete</p>
+              <p className="mt-1 text-xs text-[color:var(--positive)]/80">
                 Swapped {quote.inputAmount} {fromToken} → {quote.outputAmount} {toToken}
               </p>
             </div>
@@ -807,14 +811,31 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
         </div>
       )}
 
-      {/* --- Separate Failed Message --- */}
+      {/* --- Separate Failed Message (persists until Retry/Dismiss — UX-12) --- */}
       {swapStatus === 'failed' && (
-        <div className="mb-4 rounded-2xl border border-red-700/40 bg-red-500/10 p-4">
+        <div role="alert" className="mb-4 rounded-[var(--radius-card)] border border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 p-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
+            <AlertTriangle className="h-5 w-5 shrink-0 text-[color:var(--negative)]" aria-hidden="true" />
             <div className="flex-1">
-              <p className="text-sm text-red-300 font-medium">Swap Failed</p>
-              <p className="mt-1 text-xs text-red-400/80">{error}</p>
+              <p className="text-sm font-medium text-[color:var(--negative)]">Swap failed</p>
+              <p className="mt-1 text-xs text-[color:var(--negative)]/80">{error}</p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSwap()}
+                  disabled={isLoading}
+                  className="focus-ring press-effect min-h-11 rounded-full bg-[color:var(--accent)] px-4 py-2 text-sm font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)] disabled:opacity-50"
+                >
+                  Retry swap
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setSwapStatus('idle'); setError(null); }}
+                  className="focus-ring min-h-11 rounded-full border border-white/10 px-4 py-2 text-sm text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -822,30 +843,30 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
       {/* --- Quote & Exchange Rate --- */}
       {quote && (
-        <div className="mb-3 rounded-2xl border border-white/[0.06] bg-[#16171C] p-4">
+        <div className="mb-3 rounded-[var(--radius-card)] border border-white/[0.06] bg-[color:var(--raised)] p-4">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-[#71717A]">Network Fee (USDC)</span>
+            <span className="text-[color:var(--ink-2)]">Network fee ({activeChain?.nativeCurrency?.symbol ?? 'USDC'})</span>
             <div className="flex flex-col items-end">
-              <span className="font-medium text-[#F5F3FF]">
-                {isEstimatingGasFee ? 'Estimating...' : gasFeeError ? 'Unable to estimate' : gasFeeUsdc}
+              <span className="font-medium text-[color:var(--ink)]">
+                {isEstimatingGasFee ? 'Estimating…' : gasFeeError ? 'Unable to estimate' : gasFeeUsdc}
               </span>
               {gasFeeWarning && (
-                <span className="text-xs text-amber-400/80 mt-0.5">{gasFeeWarning}</span>
+                <span className="text-xs text-[color:var(--accent)] mt-0.5">{gasFeeWarning}</span>
               )}
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between text-sm pt-3">
-            <span className="text-[#71717A]">Exchange Rate</span>
-            <span className="font-medium text-[#F5F3FF]">1 {fromToken} ≈ {quote.rate} {toToken}</span>
+            <span className="text-[color:var(--ink-2)]">Exchange Rate</span>
+            <span className="font-medium text-[color:var(--ink)]">1 {fromToken} ≈ {quote.rate} {toToken}</span>
           </div>
           <div className="mt-3 flex items-center justify-between text-sm pt-3">
-            <span className="text-[#71717A]">Estimated Output</span>
+            <span className="text-[color:var(--ink-2)]">Estimated Output</span>
             <div className="text-right">
-              <span className="font-medium text-[#F5F3FF]">{quote.outputAmount} {toToken}</span>
-              <span className="ml-2 text-xs text-[#71717A]">{(() => {
+              <span className="font-medium text-[color:var(--ink)]">{quote.outputAmount} {toToken}</span>
+              <span className="ml-2 text-xs text-[color:var(--ink-2)]">{(() => {
                 const usdValue = getAssetUsdValue(toToken, quote.outputAmount);
                 if (usdValue === null || !Number.isFinite(usdValue)) return '≈ $--';
-                return `≈ $${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                return `≈ ${formatUsd(usdValue)}`;
               })()}</span>
             </div>
           </div>
@@ -854,12 +875,12 @@ export const Swap = memo(function Swap({ provider, wallet, assetBalances, tokenA
 
       {/* --- Error Display --- */}
       {error && swapStatus !== 'failed' && (
-        <div className="mt-4 rounded-2xl border border-red-700/40 bg-red-500/10 p-4">
+        <div role="alert" className="mt-4 rounded-[var(--radius-card)] border border-[color:var(--negative)]/40 bg-[color:var(--negative)]/10 p-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
+            <AlertTriangle className="h-5 w-5 shrink-0 text-[color:var(--negative)]" aria-hidden="true" />
             <div className="flex-1">
-              <p className="text-sm text-red-300 font-medium">Swap Error</p>
-              <p className="mt-1 text-xs text-red-400/80">{error}</p>
+              <p className="text-sm font-medium text-[color:var(--negative)]">Swap error</p>
+              <p className="mt-1 text-xs text-[color:var(--negative)]/80">{error}</p>
             </div>
           </div>
         </div>

@@ -2,53 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Contact module — true-black-flat move, brand palette kept.
-   Elevation by lightness alone; accent on data only; one radius system. */
+/* UbiPay design tokens — DARK ONLY (plan D1, .plans/ui-ux-audit-fixes.md).
+   One semantic system. Elevation by lightness alone; accent on data + the one
+   primary action; one radius system. Every text tier below passes WCAG AA
+   (>=4.5:1) on --ground/--surface/--raised — enforced by scripts/check-contrast.mjs. */
 :root {
-  --contact-ground: #0d0c10;
-  --contact-surface: #131217;
-  --contact-raised: #1b1a1f;
-  --contact-rule: #1f1e24;
-  --contact-ink: #f2f0ec;
-  --contact-ink-2: #8a8187;
-  --contact-ink-3: #5c565a;
-  --contact-accent: #c2885b;
-  --contact-accent-soft: #d4a676;
-  --contact-positive: #3d7a5f;
-  --contact-negative: #a85a4d;
-  --contact-radius-card: 16px;
-  --contact-radius-control: 999px;
-  --contact-row-height: 72px;
-  --contact-gap: 8px;
-  --contact-pad: 20px;
-}
+  color-scheme: dark;
 
-/* Light theme */
-:root,
-[data-theme="light"] {
-  --bg: 247 244 240;
-  --bg-elevated: 255 255 255;
-  --ink: 20 18 22;
-  --ink-2: 110 104 112;
-  --ink-3: 150 144 152;
-  --accent: 194 136 91; /* Copper/gold accent */
-  --positive: 61 122 95;
-  --negative: 168 90 77;
-}
+  --ground: #0d0c10;
+  --surface: #131217;
+  --raised: #1b1a1f;
+  --input: #0b0c11;
+  --rule: #1f1e24;
+  --surface-border: rgba(242 240 236, 0.15); /* taste-skill-ignore: structural 1px tone step */
+  --surface-border-subtle: rgba(242 240 236, 0.06);
 
-/* Dark theme — ArcPay crypto wallet redesign (Phase 1 tokens) */
-[data-theme="dark"] {
-  --bg: 13 12 16; /* #0D0C10 — deeper warm ink ground, visible step up from pure black */
-  --bg-elevated: 19 18 23; /* #131217 — elevated surface for cards / holdings rows */
-  --ink: 242 240 236; /* #F2F0EC — warm white, high contrast on dark */
-  --ink-2: 138 129 135; /* #8A8187 — muted stone for secondary labels */
-  --ink-3: 92 86 90; /* #5C565A — darker stone for micro / disabled */
-  --accent: 194 136 91; /* #C2885B — copper/gold, the client's brand action colour */
-  --accent-soft: 212 166 118; /* #D4A676 — lighter accent for hover / active states */
-  --positive: 61 122 95; /* #3D7A5F — forest green for success */
-  --negative: 168 90 77; /* #A85A4D — rust red for errors */
-  --surface-border: rgba(242 240 236, 0.15); /* flat 1px tone step */ /* taste-skill-ignore */
-  --surface-border-subtle: rgba(242 240 236, 0.06); /* dividers between holdings rows */
+  --ink: #f2f0ec;
+  --ink-2: #9b939a; /* 6.2:1 on --surface */
+  --ink-3: #8a8187; /* 4.9:1 on --surface — secondary labels only, never body copy */
+
+  --accent: #c2885b;
+  --accent-hover: #c27750;
+  --accent-soft: #d4a676;
+  --accent-ink: #141216; /* text on --accent fills: 6.18:1 (white was 3.01:1) */
+
+  --positive: #5fa383; /* 6.3:1 on --surface (was #3d7a5f at 3.7:1) */
+  --negative: #c4745f; /* 5.3:1 on --surface (was #a85a4d at 3.8:1) */
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
 }
 
 @layer components {
@@ -82,22 +66,22 @@
   }
   
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(var(--ink), 0.1);
+    background: rgba(242 240 236, 0.1);
     border-radius: 2px;
     transition: background 0.2s ease;
   }
-  
+
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(var(--ink), 0.2);
+    background: rgba(242 240 236, 0.2);
   }
-  
+
   .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(var(--ink), 0.1) transparent;
+    scrollbar-color: rgba(242 240 236, 0.1) transparent;
   }
-  
+
   .custom-scrollbar:hover {
-    scrollbar-color: rgba(var(--ink), 0.15) transparent;
+    scrollbar-color: rgba(242 240 236, 0.15) transparent;
   }
   
   .font-variant-numeric-tabular {
@@ -106,22 +90,28 @@
   
   /* Flat surfaces — tone-step only. taste-skill-ignore: surface border is required structural token. */
   .flat-surface {
-    background: rgb(var(--bg-elevated));
-    border: 1px solid rgb(var(--surface-border));
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
     /* No backdrop-filter, no inset highlight */ /* taste-skill-ignore */
   }
 
   .surface-with-border {
-    background: rgb(var(--bg-elevated));
-    border: 1px solid rgb(var(--surface-border));
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
     /* Flat only — no glow */
+  }
+
+  /* Shared visible focus ring (UX-15) — use on every interactive element. */
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   
   /* Subhead style replacing .label (Phase 1) */
   .subhead {
     font-size: 13px;
     font-weight: 500;
-    color: rgb(var(--ink-3));
+    color: var(--ink-2);
     letter-spacing: 0;
     text-transform: none;
   }
@@ -130,7 +120,7 @@
   .ledger-label {
     font-size: 13px;
     font-weight: 500;
-    color: rgb(var(--ink-2));
+    color: var(--ink-2);
     letter-spacing: 0;
     text-transform: none;
   }
@@ -138,7 +128,7 @@
   /* Type scale (Phase 1 tokens) — editorial authority, larger than default */
   :root {
     --type-display: clamp(40px, 7.5vw, 70px);
-    --type-heading: clamp(20px, 3.75vw, 18px);
+    --type-heading: clamp(18px, 2vw, 20px);
     --type-body: 17px;
     --type-small: 13px;
     --type-micro: 11px;
@@ -328,8 +318,8 @@
 
 /* Base styles */
 body {
-  background: rgb(var(--bg));
-  color: rgb(var(--ink));
+  background: var(--ground);
+  color: var(--ink);
   font-family: Outfit, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   margin: 0;
   min-width: 320px;
