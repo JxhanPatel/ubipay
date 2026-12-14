@@ -10,8 +10,15 @@ const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 const OUT = '.taste-skill/audit-live-final';
 fs.mkdirSync(OUT, { recursive: true });
 const ADDR = '0xd5f5f93bbd8fc3c2fa3f4c21be731d1811efa8b7e0868803b4fa151053e5a366';
-const OTHER = '0x9fdb3416d883d9a689d0488ddbbd697808fd012c1a6058eb87a78f8bb957e1ef';
+const OTHER = `0x${'9'.repeat(40)}`;
 const now = Date.now();
+// Seeded contacts so captures exercise the populated list + detail, not only
+// the empty state.
+const CONTACT_FIXTURES = [
+  { id: OTHER, label: 'Maya Chen', address: OTHER, lastUsedAt: now - 3600e3 },
+  { id: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e', label: '', address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e', lastUsedAt: now - 2 * 86400e3 },
+  { id: `0x${'3'.repeat(40)}`, label: 'José Álvarez', address: `0x${'3'.repeat(40)}`, lastUsedAt: now - 40 * 86400e3 },
+];
 const tx = (n, from, to, value, ago, symbol) => ({
   hash: `0x${String(n).repeat(64)}`, from, to, value, timestamp: (now - ago) / 1000,
   method: 'transfer', gas_used: '21000', fee: { value: '21000000000000' },
@@ -42,6 +49,9 @@ async function makePage(w, h) {
     return j({});
   });
   await page.route('**://rpc.testnet.arc.io/**', (r) => r.abort());
+  await ctx.addInitScript((fixtures) => {
+    try { localStorage.setItem('arc_contacts', JSON.stringify(fixtures)); } catch {}
+  }, CONTACT_FIXTURES);
   return { ctx, page };
 }
 const shot = async (page, w, name) => { await page.waitForTimeout(650); await page.screenshot({ path: `${OUT}/${w}-${name}.png` }); };
@@ -82,6 +92,10 @@ for (const [w, h] of [[390, 844], [320, 568], [768, 1024], [1440, 900]]) {
   await p2.waitForTimeout(1300); await shot(p2, tag, '09-scanner'); await closeAny(p2);
   await p2.getByRole('button', { name: 'Contacts' }).click().catch(() => {});
   await p2.waitForTimeout(900); await shot(p2, tag, '10-contacts');
+  await p2.getByRole('button', { name: /Maya Chen/ }).click().catch(() => {});
+  await p2.waitForTimeout(800); await shot(p2, tag, '10b-contact-detail');
+  await p2.getByRole('button', { name: 'Contacts' }).first().click().catch(() => {});
+  await p2.waitForTimeout(500);
   await p2.getByRole('button', { name: 'Close contacts' }).click().catch(() => {}); await p2.waitForTimeout(400);
   await p2.getByRole('button', { name: 'Settings' }).click().catch(() => {});
   await p2.waitForTimeout(900); await shot(p2, tag, '11-settings');

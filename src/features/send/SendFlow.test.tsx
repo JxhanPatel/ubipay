@@ -62,4 +62,43 @@ describe('SendFlow', () => {
       amount: '1',
     }));
   });
+
+  it('suggests matching contacts while typing the recipient', async () => {
+    const provider = {
+      estimateGas: vi.fn().mockResolvedValue(21_000n),
+      getFeeData: vi.fn().mockResolvedValue({ gasPrice: 1_000_000_000n }),
+    };
+
+    render(
+      <SendFlow
+        wallet={makeWallet()}
+        provider={provider as never}
+        activeChainKey="arc-testnet"
+        nativeSymbol="USDC"
+        sendAssets={[{ key: 'native-usdc', symbol: 'USDC', balance: '10', decimals: 18 }]}
+        contacts={[{
+          id: FALLBACK_ARC_ADDRESS,
+          label: 'Maya Chen',
+          address: FALLBACK_ARC_ADDRESS,
+          lastUsedAt: Date.now(),
+        }]}
+        txState="idle"
+        txHash={null}
+        txConfirmationTimedOut={false}
+        txErrorDetail={null}
+        error={null}
+        onClose={vi.fn()}
+        onExecuteSend={vi.fn()}
+        onContactsChange={vi.fn()}
+        onRefreshHistory={vi.fn()}
+      />,
+    );
+
+    const recipient = screen.getByPlaceholderText('0x… or name.arc');
+    fireEvent.change(recipient, { target: { value: 'may' } });
+
+    const suggestion = await screen.findByRole('button', { name: /maya chen/i });
+    fireEvent.click(suggestion);
+    expect(recipient).toHaveValue(FALLBACK_ARC_ADDRESS);
+  });
 });

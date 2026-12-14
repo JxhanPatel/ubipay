@@ -10,7 +10,7 @@ type ContactRowProps = {
   compact?: boolean;
   /** Show the relative "last used" rail (default true, ignored when compact). */
   showRail?: boolean;
-};
+}
 
 export const ContactRow = memo(function ContactRow({
   contact,
@@ -28,21 +28,27 @@ export const ContactRow = memo(function ContactRow({
     ? 'bg-[color:var(--raised)]'
     : 'bg-[color:var(--surface)] hover:bg-[color:var(--raised)]';
 
+  const accessibleName = hasLabel
+    ? `${label}, ${shortenAddress(contact.address)}, last used ${rail.toLowerCase()}. View contact details.`
+    : `Unnamed contact, ${shortenAddress(contact.address)}, last used ${rail.toLowerCase()}. View contact details and add a name.`;
+
   if (compact) {
     return (
       <button
         type="button"
         onClick={() => onSelect(contact.address)}
-        className={`flex w-full items-center gap-3 rounded-[12px] px-3 text-left transition-fast ${surface}`}
+        data-contact-address={contact.address}
+        aria-label={accessibleName}
+        className={`flex w-full items-center gap-3 rounded-[12px] px-3 text-left transition-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)] ${surface}`}
         style={{ minHeight: 56 }}
       >
         <ContactAvatar contact={contact} size={36} />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1" aria-hidden="true">
           <span className="block truncate text-[15px] font-medium text-[color:var(--ink)]">
             {displayName}
           </span>
           <span className="block truncate text-[12px] tabular-nums text-[color:var(--ink-2)]">
-            {shortenAddress(contact.address)}
+            {hasLabel ? shortenAddress(contact.address) : 'Unnamed contact'}
           </span>
         </span>
       </button>
@@ -53,9 +59,10 @@ export const ContactRow = memo(function ContactRow({
     <button
       type="button"
       onClick={() => onSelect(contact.address)}
-      aria-pressed={selected}
-      className={`relative flex w-full items-center gap-3 rounded-[var(--radius-card)] py-2 pl-3 pr-3 text-left transition-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)] ${surface}`}
-      style={{ minHeight: 'var(72px)' }}
+      data-contact-address={contact.address}
+      aria-label={accessibleName}
+      className={`relative flex w-full items-center gap-3 rounded-[var(--radius-card)] px-3 text-left transition-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)] ${surface}`}
+      style={{ minHeight: 72 }}
     >
       {selected ? (
         <span
@@ -64,16 +71,16 @@ export const ContactRow = memo(function ContactRow({
         />
       ) : null}
       <ContactAvatar contact={contact} size={48} />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1" aria-hidden="true">
         <span className="block truncate text-[15px] font-medium leading-tight text-[color:var(--ink)]">
           {displayName}
         </span>
         <span className="mt-0.5 block truncate text-[12.5px] tabular-nums leading-tight text-[color:var(--ink-2)]">
-          {shortenAddress(contact.address)}
+          {hasLabel ? shortenAddress(contact.address) : 'Unnamed contact'}
         </span>
       </span>
       {showRail ? (
-        <span className="shrink-0 pl-2 text-[12px] tabular-nums text-[color:var(--ink-2)]">
+        <span className="shrink-0 pl-2 text-[12px] tabular-nums text-[color:var(--ink-2)]" aria-hidden="true">
           {rail}
         </span>
       ) : null}

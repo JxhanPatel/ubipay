@@ -25,7 +25,9 @@ import {
   type Contact,
   getContacts,
   removeContact,
+  restoreContact,
   saveContact,
+  updateContactLabel,
 } from './features/contacts/contacts';
 import { resolveArcName, resolveArcNameReverse, clearArcNameCache } from './lib/arcName';
 import {
@@ -150,6 +152,9 @@ function App({
   const [showSend, setShowSend] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
+  // 'send' = scan opens the send flow; 'contact' = scan fills the contact form.
+  const [scannerPurpose, setScannerPurpose] = useState<'send' | 'contact'>('send');
+  const [contactComposeSignal, setContactComposeSignal] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
@@ -799,7 +804,8 @@ function App({
   };
 
   const handleEditContactLabel = (address: string, label: string) => {
-    const nextContacts = saveContact(address, label || undefined);
+    // Rename only — must not bump lastUsedAt / recency grouping.
+    const nextContacts = updateContactLabel(address, label);
     setContacts(nextContacts);
   };
 
@@ -830,6 +836,17 @@ function App({
     const parsedPayload = parseScanPayload(decodedValue);
     if (!parsedPayload) {
       throw new Error("This QR code isn't a valid UbiPay link");
+    }
+
+    if (scannerPurpose === 'contact') {
+      window.setTimeout(() => {
+        setShowScanner(false);
+        setScannerPurpose('send');
+        setAddContactInput(parsedPayload.id);
+        setAddContactError(null);
+        setContactComposeSignal((signal) => signal + 1);
+      }, 700);
+      return true;
     }
 
     const preset = parsedPayload.kind === 'request'
@@ -1322,7 +1339,10 @@ function App({
         {showScanner ? (
           <ScannerModal
             onDecode={handleScanPayload}
-            onClose={() => setShowScanner(false)}
+            onClose={() => {
+              setShowScanner(false);
+              setScannerPurpose('send');
+            }}
           />
         ) : null}
 
@@ -1350,7 +1370,16 @@ function App({
             onRemoveContact={(contactAddress) => {
               setContacts(removeContact(contactAddress));
             }}
+            onRestoreContact={(contact) => {
+              setContacts(restoreContact(contact));
+            }}
             onEditContactLabel={handleEditContactLabel}
+            onScanContact={() => {
+              setScannerPurpose('contact');
+              setShowScanner(true);
+            }}
+            openComposeSignal={contactComposeSignal}
+            resolveArcHandleForInput={(handle) => resolveArcName(handle, provider)}
             resolveArcHandle={(contactAddress) => resolveArcNameReverse(contactAddress, provider)}
             onClose={() => setShowContacts(false)}
           />

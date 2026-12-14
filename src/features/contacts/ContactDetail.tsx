@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { type Contact, formatContactLabel, relativeLastUsed } from './contacts';
 import { ContactAvatar } from './ContactAvatar';
@@ -8,12 +8,13 @@ export type ContactTransfer = {
   value: string;
   symbol: string;
   timestamp: number;
+  direction: 'sent' | 'received';
 };
 
 type ContactDetailProps = {
   contact: Contact;
   arcHandle?: string | null;
-  /** Every transfer made to this address, newest first. */
+  /** Every transfer with this address, newest first. */
   transfers?: ContactTransfer[];
   explorerUrl?: string;
   editStatus?: 'idle' | 'resolving';
@@ -41,19 +42,37 @@ export const ContactDetail = memo(function ContactDetail({
   const [isEditing, setIsEditing] = useState(false);
   const [labelDraft, setLabelDraft] = useState(contact.label ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
 
+  // Land focus on the contact name when the detail opens, and inside the
+  // name field when editing starts (previously focus fell to <body>).
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (isEditing) {
+      editInputRef.current?.focus();
+      editInputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const hasLabel = Boolean(String(contact.label ?? '').trim());
   const displayName = useMemo(() => {
-    const label = String(contact.label ?? '').trim();
-    if (label) {
-      return label;
+    if (hasLabel) {
+      return String(contact.label).trim();
     }
     return arcHandle ?? 'Unnamed contact';
-  }, [contact.label, arcHandle]);
+  }, [contact.label, arcHandle, hasLabel]);
 
   const lastUsed = relativeLastUsed(contact.lastUsedAt);
   const lastUsedExact = contact.lastUsedAt > 0
     ? new Date(contact.lastUsedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : null;
+
+  const sentCount = transfers.filter((t) => t.direction === 'sent').length;
+  const receivedCount = transfers.length - sentCount;
+  const lastTransferAt = transfers.reduce((latest, t) => Math.max(latest, t.timestamp), 0);
 
   const copyAddress = async () => {
     try {
@@ -65,30 +84,46 @@ export const ContactDetail = memo(function ContactDetail({
     }
   };
 
+  const saveEdit = () => {
+    onEditLabel(labelDraft.trim());
+    setIsEditing(false);
+  };
+
+  const cancelEdit = () => {
+    setLabelDraft(contact.label ?? '');
+    setIsEditing(false);
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={onClose}
-          className="flex items-center gap-1.5 rounded-full py-1 pr-3 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+          className="focus-ring flex min-h-11 items-center gap-1.5 rounded-full pr-3 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Contacts
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="py-1">Contacts</span>
         </button>
       </div>
 
       <div className="flex items-center gap-3">
         <ContactAvatar contact={contact} size={56} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[20px] font-medium leading-tight text-[color:var(--ink)]">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="truncate text-[20px] font-medium leading-tight text-[color:var(--ink)] outline-none"
+          >
             {displayName}
-          </h2>
+          </h1>
           {arcHandle ? (
             <p className="truncate text-[13px] text-[color:var(--accent)]">{arcHandle}</p>
-          ) : (
-            <p className="truncate text-[13px] text-[color:var(--ink-3)]">No ArcName</p>
-          )}
+          ) : hasLabel ? (
+            <p className="truncate text-[13px] tabular-nums text-[color:var(--ink-3)]">
+              {`${contact.address.slice(0, 6)}…${contact.address.slice(-4)}`}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -101,16 +136,19 @@ export const ContactDetail = memo(function ContactDetail({
           <button
             type="button"
             onClick={() => void copyAddress()}
-            aria-label="Copy address"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-2)] transition-fast hover:bg-[color:var(--raised)] hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+            aria-label={copied ? 'Copied' : 'Copy address'}
+            className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-2)] transition-fast hover:bg-[color:var(--raised)] hover:text-[color:var(--ink)]"
           >
             {copied ? (
-              <Check className="copy-pulse h-4 w-4 text-[color:var(--accent)]" />
+              <Check className="copy-pulse h-4 w-4 text-[color:var(--accent)]" aria-hidden="true" />
             ) : (
-              <Copy className="h-4 w-4" />
+              <Copy className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>
+        <span role="status" className="sr-only">
+          {copied ? 'Address copied to clipboard' : ''}
+        </span>
       </div>
 
       <dl className="flex flex-col gap-3">
@@ -124,16 +162,29 @@ export const ContactDetail = memo(function ContactDetail({
 
       {isEditing ? (
         <div className="flex flex-col gap-2">
-          <label className="block">
+          <label htmlFor="contact-edit-name" className="block">
             <span className="mb-2 block text-[13px] font-medium text-[color:var(--ink-2)]">
-              Name <span className="text-[12px] font-normal text-[color:var(--ink-3)]">optional</span>
+              Name <span className="text-[12px] font-normal text-[color:var(--ink-3)]">optional — leave empty to clear</span>
             </span>
             <input
+              ref={editInputRef}
+              id="contact-edit-name"
               value={labelDraft}
               onChange={(event) => setLabelDraft(event.target.value.slice(0, 40))}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  saveEdit();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  cancelEdit();
+                }
+              }}
               name="contactName"
               autoComplete="off"
               spellCheck={false}
+              maxLength={40}
               placeholder="e.g. Barney Stinson"
               className="w-full rounded-[12px] bg-[color:var(--surface)] px-3.5 text-[15px] text-[color:var(--ink)] outline-none placeholder:text-[color:var(--ink-3)] focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--ground)]"
               style={{ height: 44 }}
@@ -142,91 +193,105 @@ export const ContactDetail = memo(function ContactDetail({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onEditLabel(labelDraft.trim());
-                setIsEditing(false);
-              }}
-              className="rounded-full bg-[color:var(--ink)] px-4 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90"
-              style={{ height: 36 }}
+              onClick={saveEdit}
+              className="focus-ring press-effect min-h-11 rounded-full bg-[color:var(--ink)] px-4 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90"
             >
               Save
             </button>
             <button
               type="button"
-              onClick={() => {
-                setLabelDraft(contact.label ?? '');
-                setIsEditing(false);
-              }}
-              className="rounded-full px-3 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
-              style={{ height: 36 }}
+              onClick={cancelEdit}
+              className="focus-ring min-h-11 rounded-full px-3 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
             >
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSend(contact.address)}
-            className="press-effect rounded-full bg-[color:var(--ink)] px-5 text-[14px] font-medium text-[color:var(--ground)] transition-normal hover:opacity-90"
-            style={{ height: 40 }}
-          >
-            Send
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setLabelDraft(contact.label ?? '');
-              setIsEditing(true);
-            }}
-            className="rounded-full px-4 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
-            style={{ height: 40 }}
-          >
-            Edit name
-          </button>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onSend(contact.address)}
+              className="focus-ring press-effect min-h-11 rounded-full bg-[color:var(--accent)] px-5 text-[14px] font-medium text-[color:var(--accent-ink)] transition-normal hover:bg-[color:var(--accent-hover)]"
+            >
+              Send
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLabelDraft(contact.label ?? '');
+                setIsEditing(true);
+              }}
+              className="focus-ring min-h-11 rounded-full border border-white/10 px-4 text-[14px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
+            >
+              Edit name
+            </button>
+          </div>
+          {!hasLabel ? (
+            <p className="text-[12px] text-[color:var(--ink-3)]">
+              Give this address a name so it&apos;s easy to find next time.
+            </p>
+          ) : null}
         </div>
       )}
 
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-[13px] font-medium text-[color:var(--ink-2)]">Transfers</h3>
+          <h2 className="text-[13px] font-medium text-[color:var(--ink-2)]">Transfers</h2>
           <span className="text-[12px] tabular-nums text-[color:var(--ink-3)]">
             {transfers.length}
           </span>
         </div>
+        {transfers.length > 0 ? (
+          <p className="text-[12px] tabular-nums text-[color:var(--ink-3)]">
+            {sentCount} sent · {receivedCount} received
+            {lastTransferAt > 0 ? <> · Last {formatTransferDate(lastTransferAt)}</> : null}
+          </p>
+        ) : null}
         {transfers.length === 0 ? (
           <p className="rounded-[12px] bg-[color:var(--surface)] p-3 text-[13px] text-[color:var(--ink-3)]">
-            No transfers to this address yet.
+            No transfers with this address yet.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {transfers.map((transfer) => (
-              <li
-                key={transfer.hash}
-                className="flex items-center justify-between gap-3 rounded-[12px] bg-[color:var(--surface)] p-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-[14px] tabular-nums text-[color:var(--ink)]">
-                    {transfer.value} {transfer.symbol}
-                  </p>
-                  <p className="mt-0.5 text-[12px] tabular-nums text-[color:var(--ink-3)]">
-                    {formatTransferDate(transfer.timestamp)}
-                  </p>
-                </div>
-                {explorerUrl ? (
-                  <a
-                    href={`${explorerUrl}/tx/${transfer.hash}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="View transfer on explorer"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-2)] transition-fast hover:bg-[color:var(--raised)] hover:text-[color:var(--ink)]"
-                  >
-                    <ArrowUpRight className="h-4 w-4" />
-                  </a>
-                ) : null}
-              </li>
-            ))}
+            {transfers.map((transfer) => {
+              const rowContent = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] tabular-nums text-[color:var(--ink)]">
+                      {transfer.direction === 'sent' ? 'Sent ' : 'Received '}
+                      {transfer.value} {transfer.symbol}
+                    </span>
+                    <span className="mt-0.5 block text-[12px] tabular-nums text-[color:var(--ink-3)]">
+                      {formatTransferDate(transfer.timestamp)}
+                    </span>
+                  </span>
+                  {explorerUrl ? (
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[color:var(--ink-2)]" aria-hidden="true" />
+                  ) : null}
+                </>
+              );
+              return (
+                <li key={transfer.hash}>
+                  {explorerUrl ? (
+                    <a
+                      href={`${explorerUrl}/tx/${transfer.hash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${transfer.direction === 'sent' ? 'Sent' : 'Received'} ${transfer.value} ${transfer.symbol} on ${formatTransferDate(transfer.timestamp)}. View on explorer.`}
+                      className="focus-ring flex min-h-11 items-center gap-3 rounded-[12px] bg-[color:var(--surface)] p-3 transition-fast hover:bg-[color:var(--raised)]"
+                    >
+                      {rowContent}
+                    </a>
+                  ) : (
+                    <div className="flex min-h-11 items-center gap-3 rounded-[12px] bg-[color:var(--surface)] p-3">
+                      {rowContent}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -234,7 +299,7 @@ export const ContactDetail = memo(function ContactDetail({
       {confirmDelete ? (
         <div className="rounded-[12px] bg-[color:var(--surface)] p-3">
           <p className="text-[13px] text-[color:var(--ink)]">
-            Delete {formatContactLabel(contact)}? This can&apos;t be undone.
+            Delete {formatContactLabel(contact)}? You can undo this right after.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <button
@@ -243,16 +308,14 @@ export const ContactDetail = memo(function ContactDetail({
                 setConfirmDelete(false);
                 onDelete(contact.address);
               }}
-              className="rounded-full bg-[color:var(--negative)] px-4 text-[13px] font-medium text-white transition-normal hover:opacity-90"
-              style={{ height: 34 }}
+              className="focus-ring min-h-11 rounded-full bg-[color:var(--negative)] px-4 text-[13px] font-medium text-white transition-normal hover:opacity-90"
             >
               Delete
             </button>
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
-              className="rounded-full px-3 text-[13px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
-              style={{ height: 34 }}
+              className="focus-ring min-h-11 rounded-full px-3 text-[13px] text-[color:var(--ink-2)] transition-fast hover:text-[color:var(--ink)]"
             >
               Cancel
             </button>
@@ -262,8 +325,7 @@ export const ContactDetail = memo(function ContactDetail({
         <button
           type="button"
           onClick={() => setConfirmDelete(true)}
-          className="self-start rounded-full px-1 text-[13px] text-[color:var(--negative)] transition-fast hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--negative)]"
-          style={{ height: 32 }}
+          className="focus-ring min-h-11 self-start rounded-full px-3 text-[13px] text-[color:var(--negative)] transition-fast hover:opacity-80"
         >
           Delete contact
         </button>

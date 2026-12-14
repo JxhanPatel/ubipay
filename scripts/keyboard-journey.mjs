@@ -23,6 +23,15 @@ await page.route('**/api/v2/**', async (route) => {
   return j({});
 });
 await page.route('**://rpc.testnet.arc.io/**', (r) => r.abort());
+// Seeded contact so the Contacts leg exercises list -> detail -> back.
+await ctx.addInitScript(() => {
+  try {
+    const maya = `0x${'9'.repeat(40)}`;
+    localStorage.setItem('arc_contacts', JSON.stringify([
+      { id: maya, label: 'Maya Chen', address: maya, lastUsedAt: Date.now() },
+    ]));
+  } catch {}
+});
 
 const focusedLabel = () => page.evaluate(() => {
   const e = document.activeElement;
@@ -107,7 +116,23 @@ check('Sheet: Escape closes dialog', (await page.locator('[role="dialog"]').coun
 const returnFocus = await focusedLabel();
 check('Sheet: focus returns toward dashboard controls', !returnFocus.includes('(body)'), returnFocus);
 
-// 7. Accessibility-tree spot-check (screen-reader proxy via CDP).
+// 7. Contacts: keyboard to the tab, open a contact, Escape steps back.
+check('contacts: Tab reaches Contacts tab', await tabUntil('Contacts', 40));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(900);
+check('contacts: list shows seeded contact', (await page.getByRole('button', { name: /Maya Chen/ }).count()) > 0);
+check('contacts: Tab reaches Maya row', await tabUntil('Maya Chen', 25));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(800);
+check('contacts: detail heading focused/present', (await page.getByRole('heading', { name: 'Maya Chen' }).count()) > 0);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(800);
+check('contacts: Escape from detail returns to list', (await page.getByRole('button', { name: /Maya Chen/ }).count()) > 0);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(800);
+check('contacts: second Escape closes contacts', (await page.getByRole('button', { name: /Maya Chen/ }).count()) === 0);
+
+// 8. Accessibility-tree spot-check (screen-reader proxy via CDP).
 const session = await ctx.newCDPSession(page);
 const axResult = await session.send('Accessibility.getFullAXTree');
 const axNodes = axResult.nodes ?? axResult.tree?.nodes ?? [];

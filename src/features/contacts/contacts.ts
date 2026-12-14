@@ -125,6 +125,67 @@ export const saveContact = (address: string, label?: string): Contact[] => {
   return sortedContacts;
 };
 
+/**
+ * Renames a contact WITHOUT touching lastUsedAt. Editing a name is not
+ * "using" the contact, so it must not jump to the "Today" recency group.
+ */
+export const updateContactLabel = (address: string, label: string): Contact[] => {
+  const normalizedAddress = normalizeAddress(address);
+  if (!normalizedAddress) {
+    return getContacts();
+  }
+
+  const storage = getStorage();
+  const nextLabel = typeof label === 'string' ? label.trim() : '';
+  const existingContacts = getContacts();
+  const matchIndex = existingContacts.findIndex((contact) => contact.address.toLowerCase() === normalizedAddress.toLowerCase());
+  if (matchIndex < 0) {
+    return existingContacts;
+  }
+
+  const nextContacts = [...existingContacts];
+  nextContacts[matchIndex] = { ...nextContacts[matchIndex], label: nextLabel };
+
+  const sortedContacts = sortContacts(nextContacts);
+  if (storage) {
+    try {
+      storage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify(sortedContacts));
+    } catch {
+      // Ignore write failures for unavailable localStorage.
+    }
+  }
+  return sortedContacts;
+};
+
+/** Re-inserts a previously removed contact verbatim (delete-undo). */
+export const restoreContact = (contact: Contact): Contact[] => {
+  const normalizedAddress = normalizeAddress(contact.address);
+  if (!normalizedAddress) {
+    return getContacts();
+  }
+
+  const storage = getStorage();
+  const restored: Contact = {
+    id: normalizedAddress,
+    label: typeof contact.label === 'string' ? contact.label.trim() : '',
+    address: normalizedAddress,
+    lastUsedAt: Number.isFinite(Number(contact.lastUsedAt)) ? Number(contact.lastUsedAt) : 0,
+  };
+  const existingContacts = getContacts().filter(
+    (item) => item.address.toLowerCase() !== normalizedAddress.toLowerCase(),
+  );
+  const sortedContacts = sortContacts([...existingContacts, restored]);
+
+  if (storage) {
+    try {
+      storage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify(sortedContacts));
+    } catch {
+      // Ignore write failures for unavailable localStorage.
+    }
+  }
+  return sortedContacts;
+};
+
 export const removeContact = (address: string): Contact[] => {
   const normalizedAddress = normalizeAddress(address);
   if (!normalizedAddress) {
@@ -163,16 +224,20 @@ export const formatContactLabel = (contact: Contact): string => {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 };
 
+/** Case- and diacritic-insensitive search folding ("jose" matches "José"). */
+const foldForSearch = (value: string): string =>
+  value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export const filterContacts = (contacts: Contact[], query: string): Contact[] => {
-  const trimmedQuery = query.trim().toLowerCase();
+  const trimmedQuery = foldForSearch(query.trim());
 
   if (!trimmedQuery) {
     return contacts;
   }
 
   return contacts.filter(contact => {
-    const label = contact.label?.toLowerCase() || '';
-    const address = contact.address?.toLowerCase() || '';
+    const label = foldForSearch(contact.label ?? '');
+    const address = (contact.address ?? '').toLowerCase();
 
     return label.includes(trimmedQuery) || address.includes(trimmedQuery);
   });
@@ -200,6 +265,24 @@ const hashAddress = (address: string): number => {
 export const contactTint = (contact: Contact): { bg: string; ink: string } => {
   const index = hashAddress(contact.address) % CONTACT_TINTS.length;
   return CONTACT_TINTS[index];
+};
+
+/**
+ * Deterministic 3x5 identicon cells (left half; the renderer mirrors it)
+ * seeded by the address. Gives unlabelled contacts a recognisable face
+ * instead of meaningless address hex characters.
+ */
+export const identiconCells = (address: string): boolean[] => {
+  let seed = hashAddress(address) || 1;
+  const nextBit = (): boolean => {
+    // xorshift32
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    seed >>>= 0;
+    return (seed & 1) === 1;
+  };
+  return Array.from({ length: 15 }, () => nextBit());
 };
 
 /** Up to two initials from the label, or the first address characters. */

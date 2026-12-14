@@ -5,7 +5,7 @@ import { getChainConfig } from '../../config/chains';
 import AssetSelector from '../dashboard/AssetSelector';
 import { formatAmountForInput, formatDisplayBalance, getAssetDecimals, getAssetUsdValue } from '../../features/balance/balance';
 import { buildFeeSummary } from '../../features/gas/gasEstimate';
-import { type Contact } from '../../features/contacts/contacts';
+import { type Contact, filterContacts } from '../../features/contacts/contacts';
 import { ContactRow } from '../../features/contacts/ContactRow';
 import { getExplorerUrlForChain, looksLikeArcNameHandle } from '../../features/app/utils';
 import type { AssetOption } from '../../features/app/assets';
@@ -98,6 +98,25 @@ export const SendModal = memo(function SendModal({
   const [showFullRecipient, setShowFullRecipient] = useState(false);
   const [showContactPicker, setShowContactPicker] = useState(false);
   const [showContactLabelInput, setShowContactLabelInput] = useState(false);
+  const [contactQuery, setContactQuery] = useState('');
+
+  const filteredPickerContacts = filterContacts(contacts, contactQuery);
+  const typedRecipient = sendAddress.trim();
+  const recipientSuggestions = (
+    typedRecipient.length > 0
+    && !showContactPicker
+    && recipientResolutionStatus === 'idle'
+    && !/^0x[a-fA-F0-9]{40}$/.test(typedRecipient)
+  )
+    ? filterContacts(contacts, typedRecipient)
+      .filter((contact) => contact.address.toLowerCase() !== typedRecipient.toLowerCase())
+      .slice(0, 4)
+    : [];
+
+  const successUnnamedContact = txState === 'success' && sendTarget
+    ? contacts.find((contact) => contact.address.toLowerCase() === sendTarget.toLowerCase())
+    : undefined;
+  const needsContactName = Boolean(successUnnamedContact && !String(successUnnamedContact.label ?? '').trim());
 
   const explorerUrl = getExplorerUrlForChain(activeChainKey);
   const chainName = getChainConfig(activeChainKey)?.name ?? activeChainKey;
@@ -281,6 +300,7 @@ export const SendModal = memo(function SendModal({
                         setShowFullRecipient(false);
                         setShowContactLabelInput(false);
                         setShowContactPicker(false);
+                        setContactQuery('');
                         onChangeAddress(e.target.value);
                       }}
                       className="min-w-0 flex-1 bg-transparent text-sm text-[color:var(--ink)] outline-none"
@@ -289,7 +309,7 @@ export const SendModal = memo(function SendModal({
                     <button
                       type="button"
                       onClick={() => setShowContactPicker((current) => !current)}
-                      className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[color:var(--surface)] text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--ink)]"
+                      className="focus-ring -my-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[color:var(--surface)] text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--accent)]/40 hover:text-[color:var(--ink)]"
                       aria-label="Open contacts"
                       aria-expanded={showContactPicker}
                     >
@@ -302,7 +322,7 @@ export const SendModal = memo(function SendModal({
                       <button
                         type="button"
                         onClick={() => setShowContactLabelInput((current) => !current)}
-                        className="focus-ring min-h-9 shrink-0 rounded-full border border-white/10 bg-[color:var(--surface)] px-3 py-1 text-[11px] font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40"
+                        className="focus-ring -my-1 min-h-11 shrink-0 rounded-full border border-white/10 bg-[color:var(--surface)] px-3 py-2 text-[11px] font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]/40"
                       >
                         Save
                       </button>
@@ -312,7 +332,7 @@ export const SendModal = memo(function SendModal({
                         type="button"
                         onClick={onCheckArcName}
                         disabled={isResolvingArcName || recipientResolutionStatus === 'checking'}
-                        className="focus-ring min-h-9 shrink-0 rounded-full border border-[color:var(--accent)]/40 bg-[color:var(--surface)] px-3 py-1 text-[11px] font-medium text-[color:var(--accent)] transition-colors hover:border-[color:var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-70"
+                        className="focus-ring -my-1 min-h-11 shrink-0 rounded-full border border-[color:var(--accent)]/40 bg-[color:var(--surface)] px-3 py-2 text-[11px] font-medium text-[color:var(--accent)] transition-colors hover:border-[color:var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {recipientResolutionStatus === 'checking' ? 'Checking…' : 'Check'}
                       </button>
@@ -322,24 +342,86 @@ export const SendModal = memo(function SendModal({
                   {showContactPicker ? (
                     <div className="mt-2 rounded-[var(--radius-card)] bg-[color:var(--surface)] p-2">
                       {contacts.length === 0 ? (
-                        <div className="px-3 py-3 text-[13px] text-[color:var(--ink-2)]">
-                          No contacts yet. Save an address after a send, or add one now.
+                        <div className="px-3 py-2">
+                          <p className="text-[13px] text-[color:var(--ink-2)]">
+                            No contacts yet.
+                            {contactTargetAddress
+                              ? ' Save the address typed above:'
+                              : ' Type a valid address above to save it here.'}
+                          </p>
+                          {contactTargetAddress ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowContactPicker(false);
+                                setShowContactLabelInput(true);
+                              }}
+                              className="focus-ring press-effect mt-2 min-h-11 rounded-full bg-[color:var(--accent)] px-4 text-xs font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)]"
+                            >
+                              Save this address
+                            </button>
+                          ) : null}
                         </div>
                       ) : (
-                        <div className="max-h-48 overflow-y-auto flex flex-col gap-1">
-                          {contacts.map((contact) => (
-                            <ContactRow
-                              key={contact.id}
-                              contact={contact}
-                              compact
-                              onSelect={(contactAddress) => {
-                                setShowContactPicker(false);
-                                onSelectContact(contactAddress);
-                              }}
-                            />
-                          ))}
-                        </div>
+                        <>
+                          <label htmlFor="send-contact-search" className="sr-only">Search contacts</label>
+                          <input
+                            id="send-contact-search"
+                            name="contactSearch"
+                            type="search"
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            value={contactQuery}
+                            onChange={(e) => setContactQuery(e.target.value)}
+                            placeholder="Search contacts"
+                            className="mb-1 min-h-11 w-full rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--input)] px-3 py-2 text-sm text-[color:var(--ink)] outline-none transition-colors placeholder:text-[color:var(--ink-3)] focus-visible:border-[color:var(--accent)]/50 focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
+                          />
+                          {filteredPickerContacts.length === 0 ? (
+                            <p className="px-3 py-3 text-[13px] text-[color:var(--ink-2)]">
+                              No contacts match “{contactQuery.trim()}”.
+                            </p>
+                          ) : (
+                            <div className="max-h-48 overflow-y-auto flex flex-col gap-1">
+                              {filteredPickerContacts.map((contact) => (
+                                <ContactRow
+                                  key={contact.id}
+                                  contact={contact}
+                                  compact
+                                  onSelect={(contactAddress) => {
+                                    setShowContactPicker(false);
+                                    setContactQuery('');
+                                    onSelectContact(contactAddress);
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </>
                       )}
+                    </div>
+                  ) : null}
+
+                  {recipientSuggestions.length > 0 ? (
+                    <div className="mt-2 rounded-[var(--radius-card)] bg-[color:var(--surface)] p-2" role="group" aria-label="Suggested contacts">
+                      <p className="px-3 pb-1 pt-1 text-[11px] font-medium text-[color:var(--ink-3)]">
+                        Contacts
+                      </p>
+                      <div className="flex flex-col gap-1">
+                        {recipientSuggestions.map((contact) => (
+                          <ContactRow
+                            key={contact.id}
+                            contact={contact}
+                            compact
+                            onSelect={(contactAddress) => {
+                              setShowContactPicker(false);
+                              setContactQuery('');
+                              onSelectContact(contactAddress);
+                            }}
+                          />
+                        ))}
+                      </div>
                     </div>
                   ) : null}
                 </div>
@@ -499,6 +581,33 @@ export const SendModal = memo(function SendModal({
           {txState === 'success' && txHash ? (
             <div role="status" className="rounded-[var(--radius-card)] border border-[color:var(--positive)]/40 bg-[color:var(--positive)]/10 p-3 text-sm text-[color:var(--positive)]">
               <p>Transaction confirmed on-chain.</p>
+              {needsContactName ? (
+                <form
+                  className="mt-3 flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onSaveCurrentContact();
+                  }}
+                >
+                  <input
+                    aria-label="Name this contact"
+                    name="successContactLabel"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={40}
+                    value={contactLabelDraft}
+                    onChange={(e) => onChangeContactLabelDraft(e.target.value.slice(0, 40))}
+                    placeholder="Name this contact (optional)"
+                    className="min-h-11 w-full min-w-0 rounded-[var(--radius-control)] border border-white/10 bg-[color:var(--input)] px-3 py-2 text-sm text-[color:var(--ink)] outline-none transition-colors placeholder:text-[color:var(--ink-3)] focus-visible:border-[color:var(--accent)]/50 focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]/40"
+                  />
+                  <button
+                    type="submit"
+                    className="focus-ring press-effect min-h-11 shrink-0 rounded-full bg-[color:var(--accent)] px-4 py-2 text-xs font-medium text-[color:var(--accent-ink)] transition-colors hover:bg-[color:var(--accent-hover)]"
+                  >
+                    Save name
+                  </button>
+                </form>
+              ) : null}
               <a
                 href={`${explorerUrl}/tx/${txHash}`}
                 target="_blank"

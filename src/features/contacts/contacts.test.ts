@@ -6,8 +6,11 @@ import {
   filterContacts,
   getContacts,
   groupContactsByRecency,
+  identiconCells,
   relativeLastUsed,
+  restoreContact,
   saveContact,
+  updateContactLabel,
   type Contact,
 } from './contacts';
 
@@ -68,6 +71,58 @@ describe('contacts', () => {
   it('falls back to an empty array for corrupt localStorage data', () => {
     globalThis.localStorage.setItem(CONTACTS_STORAGE_KEY, '{not-valid-json');
     expect(getContacts()).toEqual([]);
+  });
+
+  it('renames without bumping lastUsedAt or recency order', () => {
+    const older = '0x1111111111111111111111111111111111111111';
+    const newer = '0x2222222222222222222222222222222222222222';
+    const olderUsedAt = Date.now() - 30 * 86_400_000;
+    globalThis.localStorage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify([
+      { id: newer, label: 'Newer', address: newer, lastUsedAt: Date.now() },
+      { id: older, label: 'Older', address: older, lastUsedAt: olderUsedAt },
+    ]));
+
+    const renamed = updateContactLabel(older, 'Renamed Person');
+    expect(renamed.map((c) => c.label)).toEqual(['Newer', 'Renamed Person']);
+    expect(renamed[1].lastUsedAt).toBe(olderUsedAt);
+
+    const cleared = updateContactLabel(older, '');
+    expect(cleared.find((c) => c.address === older)?.label).toBe('');
+    expect(cleared.find((c) => c.address === older)?.lastUsedAt).toBe(olderUsedAt);
+  });
+
+  it('restores a deleted contact verbatim for undo', () => {
+    const address = '0x3333333333333333333333333333333333333333';
+    const usedAt = Date.now() - 7 * 86_400_000;
+    saveContact(address, 'Maya Chen');
+    globalThis.localStorage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify([
+      { id: address, label: 'Maya Chen', address, lastUsedAt: usedAt },
+    ]));
+
+    const restored = restoreContact({ id: address, label: 'Maya Chen', address, lastUsedAt: usedAt });
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ label: 'Maya Chen', address, lastUsedAt: usedAt });
+  });
+});
+
+describe('identiconCells', () => {
+  it('is deterministic and address-specific', () => {
+    const a = '0x742d35Cc6634C0532925a3b844Bc454e4438f44e';
+    const b = '0x1111111111111111111111111111111111111111';
+    expect(identiconCells(a)).toEqual(identiconCells(a));
+    expect(identiconCells(a)).toHaveLength(15);
+    expect(identiconCells(a)).not.toEqual(identiconCells(b));
+    expect(identiconCells(a).every((cell) => typeof cell === 'boolean')).toBe(true);
+  });
+});
+
+describe('filterContacts diacritics', () => {
+  it('matches accented labels without typing the accent', () => {
+    const contacts: Contact[] = [
+      { id: '1', label: 'José Álvarez', address: '0x123', lastUsedAt: 0 },
+    ];
+    expect(filterContacts(contacts, 'jose')).toEqual(contacts);
+    expect(filterContacts(contacts, 'ALVAREZ')).toEqual(contacts);
   });
 });
 
